@@ -207,16 +207,23 @@ export const PROJECTS: Project[] = [
   },
 ];
 
-/** Verified public numbers from the studio's own team history. */
-export type Proof =
-  | { kind: "static"; display: string; label: string }
-  | { kind: "count"; to: number; prefix?: string; suffix?: string; label: string };
+/**
+ * Verified public numbers from the studio's own team history.
+ * Each one carries the small graphic the record band draws from it:
+ * a bar per year since `from`, a dot per project, or a before/after lift.
+ */
+export type ProofViz =
+  | { kind: "years"; from: number }
+  | { kind: "dots"; count: number }
+  | { kind: "lift"; percent: number };
+
+export type Proof = { display: string; label: string; viz: ProofViz };
 
 export const PROOF: Proof[] = [
-  { kind: "static", display: "2016", label: "Working since" },
-  { kind: "count", to: 100, suffix: "+", label: "Projects shipped" },
-  { kind: "count", to: 30, prefix: "+", suffix: "%", label: "Average lift in site engagement" },
-  { kind: "count", to: 20, prefix: "+", suffix: "%", label: "Average lift in organic search traffic" },
+  { display: "2016", label: "Working since", viz: { kind: "years", from: 2016 } },
+  { display: "100+", label: "Projects shipped", viz: { kind: "dots", count: 100 } },
+  { display: "+30%", label: "Average lift in site engagement", viz: { kind: "lift", percent: 30 } },
+  { display: "+20%", label: "Average lift in organic search traffic", viz: { kind: "lift", percent: 20 } },
 ];
 
 export const MARQUEE_ITEMS = [

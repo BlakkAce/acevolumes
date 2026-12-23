@@ -3,13 +3,13 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/components/json-ld";
 import { organizationLd, websiteLd } from "@/lib/seo";
 import { FOUNDER } from "@/lib/founder";
-import { CountUp } from "@/components/count-up";
 import { Hero } from "@/components/hero";
 import { NichePan } from "@/components/niche-pan";
+import { RecordBand } from "@/components/record-band";
 import { KineticHeading } from "@/components/kinetic-heading";
 import { Reveal } from "@/components/reveal";
 import { WorkStack } from "@/components/work-stack";
-import { CATALOG, CLIENT_PROOF, PROOF, STEPS, VALUES } from "@/lib/content";
+import { CATALOG, CLIENT_PROOF, STEPS, VALUES } from "@/lib/content";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -22,35 +22,9 @@ export default function Home() {
       <JsonLd data={websiteLd()} />
       <Hero />
 
-      {/* Credentials band. Real numbers only, counted up on arrival. */}
-      <section aria-label="Studio record" className="border-b hairline">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-y-10 px-5 py-16 sm:grid-cols-2 md:px-8 lg:grid-cols-12">
-          {PROOF.map((p, i) => (
-            <Reveal
-              key={p.label}
-              delay={i * 0.07}
-              className={
-                i === 0
-                  ? "lg:col-span-4"
-                  : i === 1
-                    ? "lg:col-span-2"
-                    : i === 2
-                      ? "lg:col-span-3"
-                      : "lg:col-span-3 lg:pl-10"
-              }
-            >
-              <p className="font-display text-[clamp(2.4rem,5vw,3.75rem)] text-[var(--gold)] text-glow">
-                {p.kind === "static" ? (
-                  p.display
-                ) : (
-                  <CountUp value={p.to} prefix={p.prefix ?? ""} suffix={p.suffix ?? ""} />
-                )}
-              </p>
-              <p className="mt-2 max-w-[22ch] text-[14.5px] leading-snug muted">{p.label}</p>
-            </Reveal>
-          ))}
-        </div>
-      </section>
+      {/* Credentials band. Real numbers, still from the first frame; each one
+          draws its own small graphic in place, nothing slides. */}
+      <RecordBand />
 
       {/* Niches as a pinned horizontal sweep. */}
       <NichePan />
