@@ -166,7 +166,7 @@ function ResultsTable({
 }
 
 export function ScoutClient({ placesOn }: { placesOn: boolean }) {
-  const [mode, setMode] = useState<"paste" | "google">("paste");
+  const [mode, setMode] = useState<"paste" | "google">("google");
   const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
 
   const [pasteRows, pasteAction, pastePending] = useActionState(
@@ -189,7 +189,7 @@ export function ScoutClient({ placesOn }: { placesOn: boolean }) {
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Lead finder</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Google search</h1>
         </div>
         <div className="flex rounded-lg border" style={border}>
           {(["paste", "google"] as const).map((m) => (

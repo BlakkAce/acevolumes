@@ -73,10 +73,12 @@ export async function scanSite(rawUrl: string | null): Promise<ScanResult> {
     const res = await fetch(url, {
       signal: ctl.signal,
       redirect: "follow",
-      headers: { "User-Agent": "AceVolumes Scout/1.0 (+site audit)" },
+      headers: { "User-Agent": "LeadFinder/1.0 (website check)" },
     });
     clearTimeout(timer);
     const ms = Date.now() - t0;
+    // Turned away: we saw a block page, not their website, so claim nothing.
+    if (!res.ok) return { ...base, url, score: 0, gaps: [`Could not be checked (${res.status})`] };
     const html = (await res.text()).slice(0, 300_000);
     const r: ScanResult = { ...base, url, reachable: true, responseMs: ms };
     if (!/^https:/i.test(res.url || url)) {
@@ -112,12 +114,9 @@ export async function scanSite(rawUrl: string | null): Promise<ScanResult> {
       (e as { cause?: { code?: string }; name?: string }).cause?.code ??
       (e as { name?: string }).name ??
       "Error";
-    return {
-      ...base,
-      url,
-      score: 90,
-      gaps: [`Site unreachable or broken (${code})`],
-    };
+    return code === "ENOTFOUND"
+      ? { ...base, url, score: 90, gaps: ["Website address does not open"] }
+      : { ...base, url, score: 0, gaps: [`Could not be checked (${code})`] };
   }
 }
 

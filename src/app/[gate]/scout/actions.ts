@@ -1,185 +1,104 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
-import { getDb, dbConfigured } from "@/lib/db";
-import { clients, interactions } from "@/lib/db/schema";
-import { startOutreach } from "@/lib/studio/outreach";
-import { openDeal } from "@/lib/studio/open-deal";
-import { requireSession } from "@/lib/studio/session";
-import { STUDIO_PATH } from "@/lib/studio/config";
-import { classifyWebsite, scanMany, type ScanResult } from "@/lib/studio/gap-scan";
-import { placesConfigured, searchPlaces, type PlaceHit } from "@/lib/studio/places";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { leadSearches, leadSettings, prospects } from "@/lib/db/schema";
+import { COUNTRIES, KINDS } from "@/lib/leads/kinds";
+import { addProspects, leadConfig, runLeads, stopEmail } from "@/lib/leads/run";
+import { idOf, text } from "@/lib/studio/form";
+import { requireAdmin, requireSession } from "@/lib/studio/session";
 
-export type ScoutRow = {
-  key: string;
-  name: string;
-  website: string | null;
-  phone: string | null;
-  address: string | null;
-  rating: number | null;
-  reviews: number | null;
-  mapsUri: string | null;
-  service: string | null;
-  scan: ScanResult;
-  saved: boolean;
-  existed?: boolean;
-};
+const refresh = () => revalidatePath("/[gate]", "layout");
 
-function filterByWebsiteStatus(
-  rows: ScoutRow[],
-  status: string,
-): ScoutRow[] {
-  if (status === "any") return rows;
-  return rows.filter((r) => {
-    const kind = classifyWebsite(r.website);
-    if (status === "no_website") return kind === "none";
-    if (status === "social_only") return kind === "social";
-    if (status === "improvement")
-      return kind === "site" && r.scan.score >= 30;
-    if (status === "website_found")
-      return kind === "site" && r.scan.score < 30;
-    return true;
-  });
-}
-
-/** Scan pasted businesses: one per line, "Name | URL" (URL optional). */
-export async function scanPasted(_prev: ScoutRow[] | null, fd: FormData) {
+export async function addSearch(fd: FormData) {
   await requireSession();
-  const raw = String(fd.get("list") ?? "");
-  const service = String(fd.get("service") ?? "").trim();
-  const entries = raw
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .slice(0, 50)
-    .map((line) => {
-      const parts = line.split(/\s*[|,]\s*/);
-      return { name: parts[0]?.trim() || "Unnamed business", url: parts[1]?.trim() || null };
-    });
-  if (entries.length === 0) return [];
-
-  const scans = await scanMany(entries.map((e) => e.url));
-  return entries.map((e, i): ScoutRow => ({
-    key: `p-${i}-${e.name}`,
-    name: e.name,
-    website: e.url,
-    phone: null,
-    address: null,
-    rating: null,
-    reviews: null,
-    mapsUri: null,
-    service: service || null,
-    scan: scans[i],
-    saved: false,
-  }));
+  const kind = text(fd, "kind", 20);
+  const country = text(fd, "country", 2);
+  const places = [...new Set(text(fd, "place", 2000).split(/[;\n]/).map((p) => p.trim().slice(0, 80)).filter((p) => p.length > 1))].slice(0, 25);
+  if (!Object.hasOwn(KINDS, kind) || !Object.hasOwn(COUNTRIES, country) || !places.length) return;
+  await getDb().insert(leadSearches).values(places.map((place) => ({ kind, country, place })));
+  refresh();
 }
 
-/** Search Google Places for niche+location, scan each website, filter. */
-export async function searchOpportunities(
-  _prev: ScoutRow[] | null,
-  fd: FormData,
-) {
+export async function toggleSearch(fd: FormData) {
   await requireSession();
-  if (!placesConfigured() || !dbConfigured()) return null;
-
-  const niche = String(fd.get("niche") ?? "").trim();
-  const country = String(fd.get("country") ?? "").trim();
-  const city = String(fd.get("city") ?? "").trim();
-  const service = String(fd.get("service") ?? "").trim();
-  const want = Math.min(Math.max(Number(fd.get("count")) || 20, 5), 50);
-  const minRating = Number(fd.get("min_rating")) || 0;
-  const websiteStatus = String(fd.get("website_status") ?? "any");
-  if (!niche) return null;
-
-  const where = [niche, city, country].filter(Boolean).join(" in ");
-  const hits: PlaceHit[] = await searchPlaces(where, want);
-  const scans = await scanMany(hits.map((h) => h.website));
-
-  const rows: ScoutRow[] = hits.map((h, i): ScoutRow => ({
-    key: `g-${h.id}-${i}`,
-    name: h.name,
-    website: h.website,
-    phone: h.phone,
-    address: h.address,
-    rating: h.rating,
-    reviews: h.reviews,
-    mapsUri: h.mapsUri,
-    service: service || niche,
-    scan: scans[i],
-    saved: false,
-  }));
-
-  const byRating =
-    minRating > 0 ? rows.filter((r) => (r.rating ?? 0) >= minRating) : rows;
-  const filtered = filterByWebsiteStatus(byRating, websiteStatus);
-  return filtered.sort((a, b) => b.scan.score - a.scan.score);
+  await getDb().update(leadSearches).set({ active: fd.get("active") === "yes" }).where(eq(leadSearches.id, idOf(fd)));
+  refresh();
 }
 
-/** Save one scouted business as a CRM lead. Idempotent per name+website. */
-export async function saveScoutedLead(row: {
-  name: string;
-  website: string | null;
-  phone: string | null;
-  address: string | null;
-  rating: number | null;
-  reviews: number | null;
-  score: number;
-  gaps: string[];
-  service?: string | null;
-  via: "paste" | "google";
-}): Promise<{ ok: boolean; existed?: boolean }> {
+export async function deleteSearch(fd: FormData) {
   await requireSession();
-  if (!dbConfigured()) return { ok: false };
-  const db = getDb();
-
-  const dup = await db
-    .select({ id: clients.id })
-    .from(clients)
-    .where(eq(clients.name, row.name))
-    .limit(1);
-  if (dup.length > 0) return { ok: true, existed: true };
-
-  const summaryBits = [
-    row.via === "google" ? "Found via Places scouting" : "Found via pasted list scan",
-    row.address ?? null,
-    row.rating ? `${row.rating}★ (${row.reviews ?? 0} reviews)` : null,
-    `Opportunity score ${row.score}/100`,
-    row.gaps.length ? `Gaps: ${row.gaps.join("; ")}` : null,
-  ].filter(Boolean);
-
-  const [created] = await db
-    .insert(clients)
-    .values({
-      name: row.name,
-      company: row.name,
-      email: null,
-      phone: row.phone,
-      source: row.via === "google" ? "scout" : "clientscout",
-      status: "lead",
-      service: row.service ?? null,
-      projectSummary: summaryBits.join(" · "),
-      updatedAt: new Date(),
-    })
-    .returning({ id: clients.id });
-  if (!created) return { ok: false };
-  await db.insert(interactions).values({
-    clientId: created.id,
-    type: "note",
-    summary: summaryBits.join(" · "),
+  const id = idOf(fd);
+  await getDb().transaction(async (tx) => {
+    // Businesses we have not looked at yet go with it; anyone further along stays.
+    await tx.delete(prospects).where(and(eq(prospects.searchId, id), eq(prospects.status, "found"), isNull(prospects.checkedAt)));
+    await tx.delete(leadSearches).where(eq(leadSearches.id, id));
   });
-  const dealId = await openDeal({
-    clientId: created.id,
-    title: row.service || "Website improvement",
-    service: row.service,
-    source: row.via === "google" ? "scout" : "clientscout",
-    notes: summaryBits.join(" · "),
-  });
-  if (dealId) await db.transaction((tx) => startOutreach(tx, dealId, row.name, row.gaps));
-  revalidatePath("/[gate]", "layout");
-  return { ok: true };
+  refresh();
 }
 
-export async function scoutHome() {
-  return `/${STUDIO_PATH}/scout`;
+/** "Name | website" per line, or just the website. */
+export async function addList(fd: FormData) {
+  await requireSession();
+  const list = text(fd, "list", 40_000).split("\n").flatMap((line) => {
+    const parts = line.split(/[|,\t]/).map((s) => s.trim()).filter(Boolean);
+    const website = parts.find((s) => /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(s));
+    if (!website) return [];
+    const host = website.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0].toLowerCase();
+    return [{ key: `list:${host}`, name: (parts.find((s) => s !== website) ?? host).slice(0, 200), website, email: null, phone: null }];
+  }).slice(0, 300);
+  await addProspects(list, { place: "Your list" });
+  refresh();
+}
+
+export async function approve(fd: FormData) {
+  await requireSession();
+  const subject = text(fd, "subject", 200);
+  const body = text(fd, "body", 3000);
+  if (!subject || !body) return;
+  await getDb().update(prospects).set({ subject, body, status: "approved" }).where(and(eq(prospects.id, idOf(fd)), inArray(prospects.status, ["ready", "approved"])));
+  refresh();
+}
+
+/** Only the ones that were on the screen, not any that arrived since. */
+export async function approveAll(fd: FormData) {
+  await requireSession();
+  const ids = text(fd, "ids", 5000).split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  if (ids.length) await getDb().update(prospects).set({ status: "approved" }).where(and(inArray(prospects.id, ids), eq(prospects.status, "ready")));
+  refresh();
+}
+
+export async function skip(fd: FormData) {
+  await requireSession();
+  await getDb().update(prospects).set({ status: "skipped", nextOn: null }).where(and(eq(prospects.id, idOf(fd)), inArray(prospects.status, ["ready", "approved", "contacted", "call"])));
+  refresh();
+}
+
+export async function neverEmail(fd: FormData) {
+  await requireSession();
+  const [p] = await getDb().select({ email: prospects.email }).from(prospects).where(eq(prospects.id, idOf(fd)));
+  if (p?.email) await stopEmail(p.email, "Stopped by the team");
+  refresh();
+}
+
+export async function saveSettings(fd: FormData) {
+  await requireAdmin();
+  await leadConfig();
+  const limit = Math.round(Number(fd.get("daily_limit")));
+  await getDb().update(leadSettings).set({
+    senderName: text(fd, "sender_name", 80).replace(/[\n"<>]/g, " ").trim(),
+    postalAddress: text(fd, "postal_address", 300),
+    dailyLimit: limit >= 1 && limit <= 50 ? limit : 15,
+    autoSend: fd.get("auto_send") === "yes",
+    active: fd.get("active") === "yes",
+  }).where(eq(leadSettings.id, 1));
+  refresh();
+}
+
+export async function runNow() {
+  await requireSession();
+  if (!(await leadConfig()).active) return;
+  await runLeads({ sending: true });
+  refresh();
 }

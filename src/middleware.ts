@@ -49,6 +49,8 @@ export function middleware(req: NextRequest) {
     pathname.startsWith("/proposal/") ||
     pathname.startsWith("/contract/") ||
     pathname.startsWith("/portal/") ||
+    pathname.startsWith("/stop/") ||
+    pathname.startsWith("/api/stop/") ||
     // Generated metadata routes (opengraph-image, icons): extensionless.
     pathname.startsWith("/opengraph-image") ||
     pathname.startsWith("/twitter-image") ||
@@ -60,7 +62,7 @@ export function middleware(req: NextRequest) {
     /\.(svg|webmanifest|txt|xml)$/i.test(pathname)
   ) {
     const res = NextResponse.next();
-    if (/^\/(invoice|proposal|contract|portal)\//.test(pathname)) {
+    if (/^\/(invoice|proposal|contract|portal|stop)\//.test(pathname)) {
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
     return res;

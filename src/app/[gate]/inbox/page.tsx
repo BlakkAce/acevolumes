@@ -59,7 +59,7 @@ export default async function InboxPage({ params, searchParams }: { params: Prom
             <ol className="mt-5 space-y-3">
               {chat.map((m) => (
                 <li key={m.id} className={`max-w-[42rem] rounded-xl p-4 ${m.fromClient ? "bg-[var(--bg-2)]" : "ml-auto border hairline"}`}>
-                  <p className="text-[14px] font-semibold">{m.author}{m.via === "website" && ", from the website"}, {when(m.createdAt)}</p>
+                  <p className="text-[14px] font-semibold">{m.author}{m.via === "website" ? ", from the website" : m.via === "email" ? ", by email" : ""}, {when(m.createdAt)}</p>
                   <p className="mt-1 whitespace-pre-line break-words text-[16px]">{m.body}</p>
                 </li>
               ))}

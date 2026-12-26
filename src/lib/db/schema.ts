@@ -484,3 +484,86 @@ export const contentItems = pgTable(
   },
   (t) => [index("content_items_client_id_idx").on(t.clientId)],
 );
+
+// ---------------------------------------------------------------------------
+// Lead finder. Rolled out by drizzle/0005_leads.sql. Prospects stay out of
+// clients and deals until they answer.
+
+export const leadSearches = pgTable("lead_searches", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(), // key in lib/leads/kinds.ts
+  place: text("place").notNull(),
+  country: text("country").notNull(), // us | ng
+  active: boolean("active").notNull().default(true),
+  found: integer("found").notNull().default(0),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const prospects = pgTable(
+  "prospects",
+  {
+    id: serial("id").primaryKey(),
+    searchId: integer("search_id").references(() => leadSearches.id, { onDelete: "set null" }),
+    sourceKey: text("source_key").notNull().unique(),
+    name: text("name").notNull(),
+    website: text("website"),
+    host: text("host").unique(),
+    email: text("email"),
+    phone: text("phone"),
+    place: text("place"),
+    // found | ready | approved | contacted | finished | replied | stopped | call | unchecked | no_fit | skipped
+    status: text("status").notNull().default("found"),
+    findings: jsonb("findings").$type<string[]>().notNull().default([]),
+    score: integer("score").notNull().default(0),
+    subject: text("subject"),
+    body: text("body"),
+    step: integer("step").notNull().default(0), // emails sent so far
+    nextOn: date("next_on"),
+    token: text("token").notNull().unique(),
+    clientId: integer("client_id").references(() => clients.id, { onDelete: "set null" }),
+    note: text("note"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("prospects_status_idx").on(t.status), index("prospects_email_idx").on(t.email)],
+);
+
+/** One row per step, written before sending, so no email can ever go out twice. */
+export const prospectEmails = pgTable(
+  "prospect_emails",
+  {
+    id: serial("id").primaryKey(),
+    prospectId: integer("prospect_id").notNull().references(() => prospects.id, { onDelete: "cascade" }),
+    step: integer("step").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    status: text("status").notNull().default("sending"), // sending | sent | failed | bounced
+    messageId: text("message_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("prospect_emails_step_idx").on(t.prospectId, t.step)],
+);
+
+export const doNotEmail = pgTable("do_not_email", {
+  email: text("email").primaryKey(), // lowercase
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A single row, id 1. */
+export const leadSettings = pgTable("lead_settings", {
+  id: integer("id").primaryKey(),
+  active: boolean("active").notNull().default(true),
+  autoSend: boolean("auto_send").notNull().default(false),
+  dailyLimit: integer("daily_limit").notNull().default(15),
+  senderName: text("sender_name").notNull().default(""),
+  postalAddress: text("postal_address").notNull().default(""),
+  lastUid: integer("last_uid"),
+  uidValidity: text("uid_validity"),
+  repliesCheckedAt: timestamp("replies_checked_at", { withTimezone: true }),
+  busyUntil: timestamp("busy_until", { withTimezone: true }),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastResult: text("last_result"),
+});
