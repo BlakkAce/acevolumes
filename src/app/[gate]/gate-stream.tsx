@@ -6,12 +6,6 @@ import { Suspense } from "react";
 export function GateSkeleton({ title }: { title: string }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <p
-        className="font-mono text-[11px] uppercase tracking-[0.3em]"
-        style={{ color: "var(--accent)" }}
-      >
-        AceVolumes Studio
-      </p>
       <div className="mt-6 h-8 w-48 rounded bg-current opacity-20" />
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="h-40 rounded-2xl bg-current opacity-10" />

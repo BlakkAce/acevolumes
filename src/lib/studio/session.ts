@@ -1,67 +1,64 @@
 import { createHash, createHmac, timingSafeEqual } from "crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
-import {
-  SESSION_COOKIE,
-  SESSION_DAYS,
-  SESSION_SECRET,
-  STUDIO_PASSPHRASE,
-} from "./config";
+import { eq } from "drizzle-orm";
+import { dbConfigured, getDb } from "@/lib/db";
+import { teamMembers } from "@/lib/db/schema";
+import { SESSION_COOKIE, SESSION_DAYS, SESSION_SECRET, studioConfigured } from "./config";
 
-// Stateless signed session: "<expiresAtMs>.<hmac(expiresAtMs)>".
-// No DB needed for auth (Phase 1); the secret never leaves the server.
-// Upgrade path: swap for DB-backed sessions if we ever need revocation.
+// Cookie: "<memberId>.<sessionVersion>.<expiresAtMs>.<hmac>". The signature
+// proves we issued it; the account is then read on every request, so removing
+// someone or changing their role takes effect at once.
 
-/**
- * Session HMAC key derived from BOTH secrets: rotating STUDIO_PASSPHRASE
- * instantly invalidates every existing session (all re-signed on next
- * login), which is the kill switch if a session is ever compromised.
- */
-const STUDIO_PASSPHRASE_NORMALIZED = (STUDIO_PASSPHRASE ?? "")
-  .trim()
-  // NFKC folds lookalike unicode so a paste from a password manager matches.
-  .normalize("NFKC");
+export type Role = "admin" | "member";
+export type Member = { id: number; name: string; email: string; role: Role };
 
-function key(): Buffer {
-  return createHash("sha256")
-    .update(`${SESSION_SECRET}:${STUDIO_PASSPHRASE_NORMALIZED}`)
-    .digest();
+function sign(body: string): string {
+  const key = createHash("sha256").update(`av-session-v2:${SESSION_SECRET}`).digest();
+  return createHmac("sha256", key).update(body).digest("hex");
 }
 
-export function sessionExpiresAt(): number {
-  return Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+function readToken(token: string | undefined): { id: number; version: number } | null {
+  const parts = (token ?? "").split(".");
+  if (parts.length !== 4) return null;
+  const expected = Buffer.from(sign(parts.slice(0, 3).join(".")));
+  const given = Buffer.from(parts[3]);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  const [id, version, expires] = parts.map(Number);
+  return expires > Date.now() ? { id, version } : null;
 }
 
-export function signSession(expiresAtMs: number): string {
-  const sig = createHmac("sha256", key())
-    .update(String(expiresAtMs))
-    .digest("hex");
-  return `${expiresAtMs}.${sig}`;
+export async function startSession(id: number, version: number): Promise<void> {
+  const expires = Date.now() + SESSION_DAYS * 864e5;
+  const body = `${id}.${version}.${expires}`;
+  (await cookies()).set(SESSION_COOKIE, `${body}.${sign(body)}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: true,
+    path: "/",
+    expires: new Date(expires),
+  });
 }
 
-export function verifySessionToken(token: string | undefined): boolean {
-  if (!token) return false;
-  const dot = token.indexOf(".");
-  if (dot <= 0) return false;
-  const expStr = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-  const exp = Number(expStr);
-  if (!Number.isSafeInteger(exp) || exp < Date.now()) return false;
-  const expected = Buffer.from(
-    createHmac("sha256", key()).update(expStr).digest("hex"),
-  );
-  const given = Buffer.from(sig);
-  return expected.length === given.length && timingSafeEqual(expected, given);
+/** Who is signed in, or null. Read once per request. */
+export const currentMember = cache(async (): Promise<Member | null> => {
+  const token = readToken((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!token || !studioConfigured() || !dbConfigured()) return null;
+  const [m] = await getDb().select().from(teamMembers).where(eq(teamMembers.id, token.id));
+  if (!m || !m.active || m.sessionVersion !== token.version) return null;
+  return { id: m.id, name: m.name, email: m.email, role: m.role === "admin" ? "admin" : "member" };
+});
+
+/** First line of every studio server action: actions can be called without the page. */
+export async function requireSession(): Promise<Member> {
+  const member = await currentMember();
+  if (!member) throw new Error("Unauthenticated");
+  return member;
 }
 
-export async function hasSession(): Promise<boolean> {
-  const store = await cookies();
-  return verifySessionToken(store.get(SESSION_COOKIE)?.value);
+/** Same, for anything only admins may do. */
+export async function requireAdmin(): Promise<Member> {
+  const member = await requireSession();
+  if (member.role !== "admin") throw new Error("Admins only");
+  return member;
 }
-
-// Hash-then-compare so lengths always match and comparison is constant time.
-export function passphraseMatches(candidate: string): boolean {
-  const a = createHash("sha256").update(STUDIO_PASSPHRASE_NORMALIZED).digest();
-  const b = createHash("sha256").update(candidate.trim()).digest();
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-

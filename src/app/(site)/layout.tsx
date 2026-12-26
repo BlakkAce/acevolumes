@@ -21,7 +21,7 @@ export default function SiteLayout({
       </a>
       <ScrollProgress />
       <SiteNav />
-      <div className="pb-[62px] sm:pb-0">
+      <div className="theme-studio pb-[62px] sm:pb-0">
         <main id="main">
           <PageTransition>{children}</PageTransition>
         </main>

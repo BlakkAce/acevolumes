@@ -1,6 +1,5 @@
 import { revalidatePath } from "next/cache";
 import { asc, inArray } from "drizzle-orm";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { and, eq, gte, lte } from "drizzle-orm";
@@ -10,8 +9,7 @@ import { bufferProfileFor, bufferCreate, bufferTokenAny } from "@/lib/social/buf
 import { ensureMediaUrl } from "@/lib/media/cards";
 import { draftWeek, PLATFORMS } from "@/lib/agents/scribe";
 import { STUDIO_PATH, studioConfigured } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
-import { SESSION_COOKIE } from "@/lib/studio/config";
+import { currentMember, requireAdmin, requireSession } from "@/lib/studio/session";
 import { LoginView } from "../login-view";
 import { GateStream } from "../gate-stream";
 import { SubmitButton } from "./submit-button";
@@ -21,12 +19,6 @@ import { SubmitButton } from "./submit-button";
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <p
-        className="font-mono text-[11px] uppercase tracking-[0.3em]"
-        style={{ color: "var(--accent)" }}
-      >
-        AceVolumes Studio
-      </p>
       {children}
     </div>
   );
@@ -50,8 +42,12 @@ const STATUS_TINT: Record<string, string> = {
   failed: "#a33",
 };
 
+/** What a team member may still change: nothing already sent out. */
+const EDITABLE = ["draft", "approved", "rejected", "failed"];
+
 async function approve(formData: FormData) {
   "use server";
+  await requireAdmin();
   const id = Number(formData.get("id"));
   if (!Number.isSafeInteger(id)) return;
   const db = getDb();
@@ -61,15 +57,17 @@ async function approve(formData: FormData) {
 
 async function reject(formData: FormData) {
   "use server";
+  const { role } = await requireSession();
   const id = Number(formData.get("id"));
   if (!Number.isSafeInteger(id)) return;
   const db = getDb();
-  await db.update(posts).set({ status: "rejected" }).where(inArray(posts.id, [id]));
+  await db.update(posts).set({ status: "rejected" }).where(and(eq(posts.id, id), role === "admin" ? undefined : inArray(posts.status, EDITABLE)));
   revalidatePath(`/${STUDIO_PATH}/content`);
 }
 
 async function remove(formData: FormData) {
   "use server";
+  await requireAdmin();
   const id = Number(formData.get("id"));
   if (!Number.isSafeInteger(id)) return;
   const db = getDb();
@@ -79,16 +77,20 @@ async function remove(formData: FormData) {
 
 async function saveEdit(formData: FormData) {
   "use server";
+  const { role } = await requireSession();
   const id = Number(formData.get("id"));
   const content = String(formData.get("content") ?? "").trim();
   if (!Number.isSafeInteger(id) || content.length < 4) return;
   const db = getDb();
-  await db.update(posts).set({ content }).where(inArray(posts.id, [id]));
+  // A team member's edit needs an admin's approval, even if the post had it before.
+  const change = role === "admin" ? { content } : { content, status: "draft" };
+  await db.update(posts).set(change).where(and(eq(posts.id, id), role === "admin" ? undefined : inArray(posts.status, EDITABLE)));
   revalidatePath(`/${STUDIO_PATH}/content`);
 }
 
 async function pushToBuffer() {
   "use server";
+  await requireAdmin();
   if (!dbConfigured()) {
     redirect(`/${STUDIO_PATH}/content?msg=${encodeURIComponent("Database not configured, so nothing can be pushed.")}`);
   }
@@ -154,6 +156,7 @@ async function pushToBuffer() {
 
 async function useHookVariant(formData: FormData) {
   "use server";
+  const { role } = await requireSession();
   const id = Number(formData.get("id"));
   const idx = Number(formData.get("idx"));
   if (!Number.isSafeInteger(id) || !Number.isSafeInteger(idx)) return;
@@ -171,13 +174,14 @@ async function useHookVariant(formData: FormData) {
   variants[idx] = row.content;
   await db
     .update(posts)
-    .set({ content: chosen, hookVariants: JSON.stringify(variants) })
+    .set({ content: chosen, hookVariants: JSON.stringify(variants), ...(role === "admin" ? {} : { status: "draft" }) })
     .where(eq(posts.id, id));
   revalidatePath(`/${STUDIO_PATH}/content`);
 }
 
 async function generate() {
   "use server";
+  await requireSession();
   if (!dbConfigured()) {
     redirect(`/${STUDIO_PATH}/content?msg=${encodeURIComponent("Database not configured, so nothing can be drafted.")}`);
   }
@@ -222,15 +226,10 @@ async function Content({
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
   // Runtime data: session + DB reads, never prerendered.
   await connection();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <Shell>
-        <LoginView error="expired" />
-      </Shell>
-    );
-  }
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
   const base = `/${STUDIO_PATH}`;
+  const admin = member.role === "admin";
 
   // Action feedback (set by the Draft/Push actions via redirect params).
   const q = await sp;
@@ -263,8 +262,8 @@ async function Content({
   if (!dbConfigured()) {
     return (
       <Shell>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Content</h1>
-        <p className="mt-4 text-sm opacity-60">Database not configured.</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Content planner</h1>
+        <p className="mt-4 text-sm opacity-80">Database not configured.</p>
       </Shell>
     );
   }
@@ -292,14 +291,18 @@ async function Content({
   return (
     <Shell>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Content</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Content planner</h1>
         <div className="flex flex-wrap gap-2">
-          <a href={`${base}/settings`} className={btn}>
-            Connections
-          </a>
-          <form action={pushToBuffer}>
-            <SubmitButton pending="Pushing...">Push week to Buffer</SubmitButton>
-          </form>
+          {admin && (
+            <>
+              <a href={`${base}/settings`} className={btn}>
+                Connections
+              </a>
+              <form action={pushToBuffer}>
+                <SubmitButton pending="Pushing...">Push week to Buffer</SubmitButton>
+              </form>
+            </>
+          )}
           <form action={generate}>
             <SubmitButton pending="Drafting..." primary>
               Draft this week
@@ -336,21 +339,21 @@ async function Content({
         ))}
       </div>
 
-      <p className="mt-4 max-w-2xl text-sm opacity-60">
+      <p className="mt-4 max-w-2xl text-sm opacity-80">
         Scribe drafts a week of posts from verified studio facts. Approve what
         you like; the scheduler posts approved items at their scheduled hour.
         Platforms that are not connected keep their posts queued here.
       </p>
 
       {rows.length === 0 ? (
-        <p className="mt-8 text-sm opacity-60">
+        <p className="mt-8 text-sm opacity-80">
           No posts yet. Tap Draft this week to fill the queue.
         </p>
       ) : (
         <div className="mt-8 space-y-8">
           {[...byDay.entries()].map(([day, list]) => (
             <section key={day}>
-              <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] opacity-50">
+              <h2 className="font-mono text-[13px] uppercase tracking-[0.2em] opacity-80">
                 {new Date(`${day}T12:00:00Z`).toUTCString().slice(0, 11)}
               </h2>
               <div className="mt-3 grid gap-3">
@@ -363,7 +366,7 @@ async function Content({
                     }}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-mono uppercase tracking-wider opacity-60">
+                      <span className="font-mono uppercase tracking-wider opacity-80">
                         {PLATFORM_LABEL[r.platform] ?? r.platform} ·{" "}
                         {r.scheduledFor.toISOString().slice(11, 16)} UTC
                       </span>
@@ -386,14 +389,14 @@ async function Content({
                         style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}
                       />
                     ) : null}
-                    <div className="mt-2 text-xs opacity-50">
+                    <div className="mt-2 text-xs opacity-80">
                       {r.mediaRef ? `media: ${r.mediaRef}` : "no media"}
                       {r.postedUrl ? ` · ${r.postedUrl}` : ""}
                       {r.error ? ` · ${r.error}` : ""}
                     </div>
                     {r.hookVariants && r.status !== "posted" && r.status !== "buffered" ? (
                         <details className="mt-2">
-                          <summary className="cursor-pointer text-xs opacity-60">
+                          <summary className="cursor-pointer text-xs opacity-80">
                             Hook variants ({(() => { try { return (JSON.parse(r.hookVariants) as string[]).length; } catch { return 0; } })()}) — swap the opening line
                           </summary>
                           <div className="mt-2 grid gap-2">
@@ -419,7 +422,7 @@ async function Content({
                         </details>
                       ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {r.status !== "approved" && r.status !== "posted" ? (
+                      {admin && r.status !== "approved" && r.status !== "posted" ? (
                         <form action={approve}>
                           <input type="hidden" name="id" value={r.id} />
                           <button
@@ -468,7 +471,7 @@ async function Content({
                           </form>
                         </details>
                       ) : null}
-                      {r.status !== "posted" ? (
+                      {admin && r.status !== "posted" ? (
                         <form action={remove}>
                           <input type="hidden" name="id" value={r.id} />
                           <button type="submit" className={btn}>

@@ -1,17 +1,16 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
 import { asc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { getDb, dbConfigured } from "@/lib/db";
 import { clients } from "@/lib/db/schema";
 import {
-  SESSION_COOKIE,
   STUDIO_PATH,
   studioConfigured,
 } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
+import { currentMember } from "@/lib/studio/session";
 import { LoginView } from "../../login-view";
+import { NoAccess } from "../../ui";
 import { ItemsEditor } from "../items-editor";
 import { CURRENCY_CHOICES } from "@/lib/currency";
 import { createInvoice } from "../actions";
@@ -44,14 +43,9 @@ async function NewInvoice({ p }: { p: Promise<{ gate: string }> }) {
   await connection(); // dynamic boundary
   const { gate } = await p;
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center px-4">
-        <LoginView error="expired" />
-      </div>
-    );
-  }
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
+  if (member.role !== "admin") return <NoAccess />;
   if (!dbConfigured()) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-10">
@@ -73,7 +67,7 @@ async function NewInvoice({ p }: { p: Promise<{ gate: string }> }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10">
-      <a href={`/${STUDIO_PATH}/invoices`} className="font-mono text-[12px] opacity-50 hover:opacity-100">
+      <a href={`/${STUDIO_PATH}/invoices`} className="font-mono text-[12px] opacity-80 hover:opacity-100">
         ← Invoices
       </a>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">New invoice</h1>
@@ -88,7 +82,7 @@ async function NewInvoice({ p }: { p: Promise<{ gate: string }> }) {
       ) : (
         <form action={createInvoice} className="mt-8 space-y-5">
           <div>
-            <label htmlFor="client_id" className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60">
+            <label htmlFor="client_id" className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80">
               Client *
             </label>
             <select id="client_id" name="client_id" required className={input} style={border}>
@@ -102,13 +96,13 @@ async function NewInvoice({ p }: { p: Promise<{ gate: string }> }) {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="issued_at" className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60">
+              <label htmlFor="issued_at" className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80">
                 Issue date
               </label>
               <input id="issued_at" name="issued_at" type="date" defaultValue={today} className={input} style={border} />
             </div>
             <div>
-              <label htmlFor="due_at" className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60">
+              <label htmlFor="due_at" className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80">
                 Due date
               </label>
               <input id="due_at" name="due_at" type="date" defaultValue={due} className={input} style={border} />
@@ -116,7 +110,7 @@ async function NewInvoice({ p }: { p: Promise<{ gate: string }> }) {
           </div>
           <ItemsEditor />
           <div>
-            <label htmlFor="currency" className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60">
+            <label htmlFor="currency" className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80">
               Currency (any ISO code)
             </label>
             <input
@@ -134,12 +128,12 @@ async function NewInvoice({ p }: { p: Promise<{ gate: string }> }) {
                 <option key={c} value={c} />
               ))}
             </datalist>
-            <p className="mt-1 text-[11.5px] opacity-50">
+            <p className="mt-1 text-[13px] opacity-80">
               Amounts are billed in this currency — nothing is auto-converted.
             </p>
           </div>
           <div>
-            <label htmlFor="payment_instructions" className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60">
+            <label htmlFor="payment_instructions" className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80">
               Payment instructions (shown on the invoice)
             </label>
             <textarea

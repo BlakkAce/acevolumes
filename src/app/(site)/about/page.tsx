@@ -10,14 +10,15 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE}/about` },
   title: "Studio",
   description:
-    "AceVolumes is a Lagos digital studio building digital systems that make results easier for clients in the US and worldwide since 2016. Deliberately small, one fixed price, one delivery date.",
+    "AceVolumes is a Lagos digital studio building digital systems that make results easier for clients in the US and worldwide since 2016. One plan, one fixed price, one delivery date.",
 };
 
 const TIMELINE = [
   { year: "2016", note: "The studio starts with brand identity work for small businesses in Lagos." },
   { year: "2019", note: "Website design becomes the second service, built in-house rather than outsourced." },
   { year: "2022", note: "Social media management and paid advertising join the offer." },
-  { year: "2026", note: "Mostly US clients across mortgage, real estate and e-commerce. Still small on purpose." },
+  { year: "2024", note: "Mostly US clients across mortgage, real estate and e-commerce." },
+  { year: "2026", note: "We build HCMG Command, a custom loan pipeline and CRM for a mortgage group." },
 ];
 
 export default function AboutPage() {
@@ -25,17 +26,17 @@ export default function AboutPage() {
     <>
       <PageHeader
         eyebrow="Studio"
-        title="Small studio, working since 2016."
+        title="Building digital systems since 2016."
         intro="AceVolumes is a Lagos digital studio with clients across the United States and a growing list of other countries. We work with teams that have something worth selling and no patience for agencies that overpromise."
       />
 
-      <section className="mx-auto w-full max-w-[1400px] px-5 py-20 md:px-8 md:py-28">
+      <section className="mx-auto w-full max-w-[1600px] px-5 py-20 md:px-8 md:py-28">
         <div className="grid gap-12 md:grid-cols-12 md:gap-14">
           <div className="md:col-span-6">
-            <ImageReveal className="relative aspect-[4/3] w-full overflow-hidden rounded-[4px] border hairline bg-[var(--bg-2)]">
+            <ImageReveal className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border hairline bg-[var(--bg-2)]">
               <div className="relative h-full w-full">
                 <Image
-                  src="/img/team-studio.jpg"
+                  src="/img/team-studio-neutral.jpg"
                   alt="The AceVolumes team working in the Lagos studio"
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
@@ -55,7 +56,7 @@ export default function AboutPage() {
               {[
                 "We started in 2016 doing brand work for Lagos businesses that had one of two options back then: a cousin who knows Photoshop, or an agency charging corporate rates for a template.",
                 "Over time our clients moved overseas, and the work moved with them: mortgage and real estate teams first, then the e-commerce brands that sell to the same households. Today they are anchored in the United States and reach into other countries.",
-                "We are deliberately small. Every project gets the people you met in the first call, and we cap how many we run at once so nothing gets rushed.",
+                "Every project runs on one plan, one fixed price and one delivery date, with progress you can see every Friday until launch.",
               ].map((para) => (
                 <Reveal key={para} delay={0.06}>
                   <p className="max-w-[54ch] text-[16px] leading-relaxed muted">{para}</p>
@@ -68,7 +69,7 @@ export default function AboutPage() {
 
       {/* Values, as an asymmetric three-block editorial layout, not three equal cards. */}
       <section className="border-y hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-y-14 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-y-14 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
           {VALUES.map((v, i) => (
             <Reveal
               key={v.title}
@@ -85,16 +86,16 @@ export default function AboutPage() {
       </section>
 
       {/* Timeline. Real dates only. */}
-      <section className="mx-auto w-full max-w-[1400px] px-5 py-20 md:px-8 md:py-28">
+      <section className="mx-auto w-full max-w-[1600px] px-5 py-20 md:px-8 md:py-28">
         <Reveal>
           <h2 className="max-w-[16ch] font-display text-[clamp(1.9rem,4vw,3rem)]">
             Ten years, briefly.
           </h2>
         </Reveal>
-        <ol className="mt-14 grid gap-y-10 md:grid-cols-4 md:gap-x-8">
+        <ol className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {TIMELINE.map((t, i) => (
-            <Reveal as="li" key={t.year} delay={i * 0.07}>
-              <p className="font-display text-[2.2rem] text-[var(--accent)]">{t.year}</p>
+            <Reveal as="li" key={t.year} delay={i * 0.07} className="glass rounded-3xl p-7">
+              <p className="font-display text-[2.6rem] text-[var(--gold)]">{t.year}</p>
               <p className="mt-3 max-w-[34ch] text-[15.5px] leading-relaxed muted">{t.note}</p>
             </Reveal>
           ))}
@@ -106,7 +107,7 @@ export default function AboutPage() {
         className="scroll-mt-28 border-t hairline bg-[var(--bg-2)]"
         aria-labelledby="about-process"
       >
-        <div className="mx-auto grid w-full max-w-[1400px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
           <div className="md:col-span-4">
             <div className="md:sticky md:top-28">
               <Reveal>

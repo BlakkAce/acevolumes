@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { dbConfigured, getDb } from "@/lib/db";
-import { clients, invoiceItems, invoices } from "@/lib/db/schema";
-import { displayStatus } from "@/lib/studio/invoices";
+import { invoices } from "@/lib/db/schema";
+import { sheetData } from "@/lib/studio/invoice-sheet-data";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 
 export const metadata: Metadata = {
@@ -39,35 +39,10 @@ async function View({ p }: { p: Promise<{ token: string }> }) {
     .where(eq(invoices.shareToken, token))
     .limit(1);
   if (!inv) notFound();
-  const [client] = await db.select().from(clients).where(eq(clients.id, inv.clientId)).limit(1);
-  const items = await db
-    .select()
-    .from(invoiceItems)
-    .where(eq(invoiceItems.invoiceId, inv.id))
-    .orderBy(asc(invoiceItems.position));
-
   return (
-    <div className="min-h-[100dvh] bg-[#efe9ec] py-8">
+    <div className="min-h-[100dvh] bg-[#f6f1e7] py-8">
       <InvoiceSheet
-        data={{
-          number: inv.number,
-          currency: inv.currency,
-          status: displayStatus(inv),
-          issuedAt: inv.issuedAt,
-          dueAt: inv.dueAt,
-          subtotal: inv.subtotal,
-          tax: inv.tax,
-          total: inv.total,
-          paymentInstructions: inv.paymentInstructions,
-          clientName: client?.name ?? "—",
-          clientCompany: client?.company ?? null,
-          clientEmail: client?.email ?? null,
-          items: items.map((it) => ({
-            description: it.description,
-            qty: it.qty,
-            unitPrice: it.unitPrice,
-          })),
-        }}
+        data={await sheetData(inv)}
       />
     </div>
   );

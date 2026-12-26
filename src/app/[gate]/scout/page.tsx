@@ -1,13 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import {
-  SESSION_COOKIE,
   STUDIO_PATH,
   studioConfigured,
 } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
+import { currentMember } from "@/lib/studio/session";
 import { placesConfigured } from "@/lib/studio/places";
 import { LoginView } from "../login-view";
 import { ScoutClient } from "./scout-client";
@@ -40,13 +38,7 @@ async function ScoutGate({ p }: { p: Promise<{ gate: string }> }) {
   await connection(); // dynamic boundary
   const { gate } = await p;
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center px-4">
-        <LoginView error="expired" />
-      </div>
-    );
-  }
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
   return <ScoutClient placesOn={placesConfigured()} />;
 }

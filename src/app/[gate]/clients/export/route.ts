@@ -3,7 +3,7 @@ import { desc } from "drizzle-orm";
 import { dbConfigured, getDb } from "@/lib/db";
 import { clients } from "@/lib/db/schema";
 import { studioConfigured } from "@/lib/studio/config";
-import { hasSession } from "@/lib/studio/session";
+import { currentMember } from "@/lib/studio/session";
 import { STATUS_LABEL } from "@/lib/studio/crm";
 
 function csvCell(v: unknown): string {
@@ -13,7 +13,7 @@ function csvCell(v: unknown): string {
 
 // Your data is never hostage: one click, every field, plain CSV.
 export async function GET() {
-  if (!studioConfigured() || !(await hasSession())) {
+  if (!studioConfigured() || (await currentMember())?.role !== "admin") {
     return new NextResponse(null, { status: 404 });
   }
   if (!dbConfigured()) {

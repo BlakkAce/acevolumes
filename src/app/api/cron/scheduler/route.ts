@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { agentRuns, posts } from "@/lib/db/schema";
 import { bufferProfileFor, bufferCreate, bufferTokenAny } from "@/lib/social/buffer";
 import { ensureMediaUrl } from "@/lib/media/cards";
+import { runRetainers } from "@/lib/studio/money";
 import { PLATFORMS } from "@/lib/agents/scribe";
 
 // Vercel Cron: daily 06:00 UTC. Posts every approved post that is due.
@@ -22,6 +23,11 @@ export async function GET(req: Request) {
   if (!process.env.DATABASE_URL) {
     return NextResponse.json({ error: "database not configured" }, { status: 503 });
   }
+  // Monthly plans first, on their own, so neither job can hold up the other.
+  const monthlyInvoices = await runRetainers().catch((err) => {
+    console.error("monthly plans failed", err instanceof Error ? err.message : err);
+    return -1;
+  });
   const db = getDb();
   const now = new Date();
   const due = await db
@@ -84,5 +90,5 @@ export async function GET(req: Request) {
     meta: JSON.stringify({ buffered, waiting, failed }),
   });
 
-  return NextResponse.json({ ok: true, buffered, waiting, failed });
+  return NextResponse.json({ ok: true, monthlyInvoices, buffered, waiting, failed });
 }

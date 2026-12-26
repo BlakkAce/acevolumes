@@ -1,11 +1,9 @@
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { getDb, dbConfigured } from "@/lib/db";
 import { agentRuns } from "@/lib/db/schema";
 import { STUDIO_PATH, studioConfigured } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
-import { SESSION_COOKIE } from "@/lib/studio/config";
+import { currentMember } from "@/lib/studio/session";
 import { LoginView } from "../login-view";
 import { GateStream } from "../gate-stream";
 
@@ -14,12 +12,6 @@ import { GateStream } from "../gate-stream";
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <p
-        className="font-mono text-[11px] uppercase tracking-[0.3em]"
-        style={{ color: "var(--accent)" }}
-      >
-        AceVolumes Studio
-      </p>
       {children}
     </div>
   );
@@ -123,15 +115,8 @@ async function Offer({
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
   // Runtime data: session + form result, never prerendered.
   await connection();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <Shell>
-        <LoginView error="expired" />
-      </Shell>
-    );
-  }
-  const base = `/${STUDIO_PATH}`;
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
 
   const q = await sp;
   const get = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : "");
@@ -161,16 +146,9 @@ async function Offer({
   return (
     <Shell>
       <div className="mt-2 flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Offer Strategist</h1>
-        <a
-          href={`${base}/dashboard`}
-          className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-          style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-        >
-          Dashboard
-        </a>
+        <h1 className="text-3xl font-semibold tracking-tight">Offer writer</h1>
       </div>
-      <p className="mt-3 max-w-2xl text-sm opacity-60">
+      <p className="mt-3 max-w-2xl text-sm opacity-80">
         Turn a client brief into a structured offer document: dream outcome,
         problem list, value stack, three-tier pricing, guarantees, hooks.
         Billable as a discovery deliverable. Fill what you know; brackets
@@ -227,7 +205,7 @@ async function Offer({
 
       {brief ? (
         <section className="mt-8">
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] opacity-50">
+          <h2 className="font-mono text-[13px] uppercase tracking-[0.2em] opacity-80">
             Draft (markdown — paste anywhere)
           </h2>
           <pre

@@ -53,7 +53,7 @@ export function WorkStack() {
           },
         });
         gsap.to(card.querySelector(".stack-card-inner"), {
-          opacity: 0.45,
+          opacity: 0.85,
           ease: "none",
           scrollTrigger: {
             trigger: cardEls[i + 1],
@@ -91,7 +91,7 @@ export function WorkStack() {
             </ImageReveal>
 
             <div className="max-w-[52ch]">
-              <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--accent)]">
+              <p className="font-mono text-[13.5px] uppercase tracking-[0.12em] text-[var(--accent)]">
                 {p.discipline}
               </p>
               <h3 className="mt-4 font-display text-[clamp(1.9rem,3.6vw,2.9rem)]">
@@ -101,7 +101,7 @@ export function WorkStack() {
               <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-3">
                 <Link
                   href={`/work/${p.slug}`}
-                  className="group inline-flex items-center gap-2.5 font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--gold)]"
+                  className="group inline-flex items-center gap-2.5 font-mono text-[13.5px] uppercase tracking-[0.12em] text-[var(--gold)]"
                 >
                   Read the case study
                   <ArrowUpRight size={14} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
@@ -111,14 +111,14 @@ export function WorkStack() {
                     href={p.live}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-2.5 font-mono text-[12px] uppercase tracking-[0.12em] muted transition-colors hover:text-[var(--gold)]"
+                    className="group inline-flex items-center gap-2.5 font-mono text-[13.5px] uppercase tracking-[0.12em] muted transition-colors hover:text-[var(--gold)]"
                   >
                     Visit live site
                     <ArrowUpRight size={14} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
                   </a>
                 )}
               </div>
-              <p className="mt-5 font-mono text-[12px] uppercase tracking-[0.12em] muted">
+              <p className="mt-5 font-mono text-[13.5px] uppercase tracking-[0.12em] muted">
                 {p.year}
               </p>
             </div>

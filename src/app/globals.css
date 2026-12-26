@@ -34,7 +34,82 @@
   --glow: transparent;
 }
 
-/* Dark mode removed by decision: the brand renders in light only. */
+/*
+  Studio theme for the public site: bright warm white, near-black ink, gold
+  as the only accent. No plum. The (site) layout renders the .theme-studio
+  wrapper and :has() applies it at body level, so the nav, footer and sticky
+  CTA follow. The studio layout uses it too; client-facing
+  invoices keep the :root tokens.
+*/
+body:has(.theme-studio) {
+  --bg: #fbf9f5;
+  --bg-2: #f3efe7;
+  --fg: #15130f;
+  --fg-muted: #4d473e;
+  --hairline: rgba(21, 19, 15, 0.18);
+  --accent: #15130f;
+  --accent-fg: #fbf9f5;
+  --gold: #84550c;
+  --glow: 0 14px 40px -12px rgba(168, 116, 28, 0.45);
+}
+
+.logo-dark { display: none; }
+
+/* Gold gradient type for display moments, tuned for light backgrounds. */
+.text-sheen {
+  background: linear-gradient(100deg, #7a4d08 0%, #a8701a 35%, #8f5d10 60%, #7a4d08 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .text-sheen { animation: sheen 7s linear infinite; }
+}
+@keyframes sheen {
+  to { background-position: -220% 0; }
+}
+
+/* Outline display type. */
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--gold);
+}
+
+/* Frosted panel used across the studio homepage. */
+.glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.55));
+  border: 1px solid var(--hairline);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Pointer spotlight: cards set --mx/--my on move. */
+.spotlight {
+  position: relative;
+  isolation: isolate;
+}
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.4s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(217, 165, 76, 0.18), transparent 60%);
+}
+.spotlight:hover::before,
+.spotlight:focus-within::before { opacity: 1; }
+
+/* Infinite marquee track. */
+@media (prefers-reduced-motion: no-preference) {
+  .marquee-track { animation: marquee var(--marquee-dur, 40s) linear infinite; }
+  .marquee:hover .marquee-track { animation-play-state: paused; }
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -150,4 +225,26 @@ body {
 @keyframes page-enter {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+
+/* Studio and client portal progress bar */
+.studio-progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #e6dfd2;
+}
+.studio-progress::-webkit-progress-bar {
+  background: #e6dfd2;
+}
+.studio-progress::-webkit-progress-value {
+  background: #1a7044;
+}
+.studio-progress::-moz-progress-bar {
+  background: #1a7044;
 }

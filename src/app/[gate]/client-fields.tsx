@@ -8,7 +8,7 @@ function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNo
   return (
     <label
       htmlFor={htmlFor}
-      className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60"
+      className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80"
     >
       {children}
     </label>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { markReminded } from "./actions";
 
 // Origin-dependent bits of the invoice page: the client view link, copy
 // button, and the mailto handoff ("send" without any SMTP credentials —
@@ -14,6 +15,10 @@ export function ShareBar({
   clientName,
   paymentInstructions,
   status,
+  id,
+  base,
+  overdue,
+  payUrl,
 }: {
   token: string;
   number: string;
@@ -23,6 +28,10 @@ export function ShareBar({
   clientName: string;
   paymentInstructions: string | null;
   status: string;
+  id: number;
+  base: string;
+  overdue: boolean;
+  payUrl: string | null;
 }) {
   const [copied, setCopied] = useState(false);
   // Read the browser origin without setState-in-effect (SSR-safe).
@@ -49,12 +58,24 @@ export function ShareBar({
     .filter(Boolean)
     .join("\n");
 
+  const chase = [
+    `Hi ${clientName},`,
+    "",
+    `A quick reminder that invoice ${number} was due on ${dueDate}. There is ${total} left to pay.`,
+    "",
+    `You can see it here: ${url}`,
+    payUrl ? `Pay online: ${payUrl}` : "",
+    "",
+    "If you have already paid, please ignore this and thank you.",
+    "AceVolumes",
+  ].join("\n");
+
   return (
     <div
       className="rounded-2xl border p-5"
       style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}
     >
-      <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">
+      <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">
         Client view link
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -83,12 +104,21 @@ export function ShareBar({
             {status === "draft" ? "Prepare email" : "Email to client"}
           </a>
         ) : (
-          <span className="text-[12px] opacity-50">
+          <span className="text-[12px] opacity-80">
             Add an email on the client to enable sending
           </span>
         )}
+        {overdue && clientEmail && (
+          <a
+            href={`mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(`Reminder: invoice ${number}`)}&body=${encodeURIComponent(chase)}`}
+            onClick={() => void markReminded(id)}
+            className="h-10 rounded-lg bg-[#b3321d] px-4 text-[13px] font-semibold leading-10 text-white"
+          >
+            Prepare reminder
+          </a>
+        )}
         <a
-          href={`print`}
+          href={`${base}/invoices/${id}/print`}
           target="_blank"
           className="h-10 rounded-lg border px-4 text-[13px] leading-10 opacity-80 hover:opacity-100"
           style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
@@ -96,7 +126,7 @@ export function ShareBar({
           Printable view
         </a>
       </div>
-      <p className="mt-2 text-[12px] opacity-50">
+      <p className="mt-2 text-[12px] opacity-80">
         The link opens a read-only page for the client — no login needed, it
         cannot be guessed. “Email to client” opens your own mail app with the
         message ready; nothing is sent from a server.

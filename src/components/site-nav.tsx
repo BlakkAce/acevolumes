@@ -30,19 +30,27 @@ export function SiteNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b hairline bg-[var(--bg)]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] w-full max-w-[1400px] items-center justify-between gap-6 px-5 md:px-8">
+      <header className="sticky top-0 z-50 w-full border-b hairline bg-[var(--bg)]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] w-full max-w-[1600px] items-center justify-between gap-6 px-5 md:px-8">
           <Link href="/" className="flex items-center" aria-label="AceVolumes home">
             <Image
               src="/brand/logo-ink.png"
               alt="AceVolumes"
               width={311}
               height={207}
-              className="block h-9 w-auto"
+              className="logo-light block h-9 w-auto"
+            />
+            <Image
+              src="/brand/logo-cream.png"
+              alt=""
+              aria-hidden
+              width={311}
+              height={207}
+              className="logo-dark h-9 w-auto"
             />
           </Link>
 
-          <nav className="hidden items-center gap-9 md:flex" aria-label="Main">
+          <nav className="hidden items-center gap-5 md:flex lg:gap-9" aria-label="Main">
             {LINKS.map((l) => {
               const active = pathname === l.href;
               return (
@@ -50,8 +58,8 @@ export function SiteNav() {
                   key={l.href}
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`font-mono text-[12.5px] uppercase tracking-[0.09em] transition-colors duration-200 ${
-                    active ? "text-[var(--accent)]" : "muted hover:text-[var(--fg)]"
+                  className={`border-b-2 py-1 text-[16px] font-semibold text-[var(--fg)] transition-colors duration-200 ${
+                    active ? "border-[var(--gold)]" : "border-transparent hover:border-[var(--gold)]"
                   }`}
                 >
                   {l.label}
@@ -63,7 +71,7 @@ export function SiteNav() {
           <div className="flex items-center gap-2">
             <Link
               href="/contact"
-              className="hidden rounded-full bg-[var(--fg)] px-5 py-2.5 font-mono text-[12.5px] uppercase tracking-[0.09em] text-[var(--bg)] transition-colors duration-200 hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] md:inline-block"
+              className="hidden rounded-full bg-[var(--fg)] px-5 py-2.5 text-[15px] font-semibold text-[var(--bg)] transition-colors duration-200 hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] md:inline-block"
             >
               Start a project
             </Link>

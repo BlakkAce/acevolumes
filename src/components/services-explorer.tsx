@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CATALOG } from "@/lib/content";
 
@@ -12,6 +12,7 @@ import { CATALOG } from "@/lib/content";
 export function ServicesExplorer() {
   const reduce = useReducedMotion();
   const [active, setActive] = useState(CATALOG[0].id);
+  const detail = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function fromHash() {
@@ -19,13 +20,27 @@ export function ServicesExplorer() {
       if (CATALOG.some((c) => c.id === id)) setActive(id);
     }
     fromHash();
+    // Next moves between hashes on the same page without a hashchange event,
+    // so links such as the footer's are read at click time.
+    function fromClick(e: MouseEvent) {
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!a || a.pathname !== window.location.pathname) return;
+      const id = a.hash.slice(1);
+      if (CATALOG.some((c) => c.id === id)) setActive(id);
+    }
     window.addEventListener("hashchange", fromHash);
-    return () => window.removeEventListener("hashchange", fromHash);
+    document.addEventListener("click", fromClick);
+    return () => {
+      window.removeEventListener("hashchange", fromHash);
+      document.removeEventListener("click", fromClick);
+    };
   }, []);
 
   function pick(id: string) {
     setActive(id);
     window.history.replaceState(null, "", `#${id}`);
+    // Below md the detail sits under the whole list, so bring it into view.
+    if (!window.matchMedia("(min-width: 768px)").matches) detail.current?.scrollIntoView();
   }
 
   const current = CATALOG.find((c) => c.id === active) ?? CATALOG[0];
@@ -46,7 +61,7 @@ export function ServicesExplorer() {
                     selected ? "text-[var(--gold)]" : "hover:text-[var(--gold)]"
                   }`}
                 >
-                  <span className="font-mono text-[11.5px]">0{i + 1}</span>
+                  <span className="font-mono text-[13.5px]">0{i + 1}</span>
                   <span
                     className={`font-display text-[1.05rem] md:text-[1.15rem] ${
                       selected ? "" : "opacity-80"
@@ -61,7 +76,12 @@ export function ServicesExplorer() {
         </ul>
       </nav>
 
-      <div className="md:col-span-7 md:col-start-6">
+      <div ref={detail} className="relative scroll-mt-28 md:col-span-7 md:col-start-6">
+        {/* Real targets for /services#web and friends. Without them the
+            browser keeps the previous page's scroll and lands on the footer. */}
+        {CATALOG.map((c) => (
+          <span key={c.id} id={c.id} aria-hidden className="absolute left-0 top-0 h-px w-px scroll-mt-28" />
+        ))}
         <AnimatePresence mode="wait">
           <motion.div
             key={current.id}

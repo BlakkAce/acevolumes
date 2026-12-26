@@ -31,14 +31,14 @@ export default function WorkPage() {
         intro="A short list rather than a gallery of everything we have ever touched. Most of these clients are based in the United States, others sit in other countries, and several engagements are still under confidentiality."
       />
 
-      <div className="mx-auto w-full max-w-[1400px] px-5 py-20 md:px-8 md:py-28">
+      <div className="mx-auto w-full max-w-[1600px] px-5 py-20 md:px-8 md:py-28">
         <div className="grid gap-16 md:grid-cols-12 md:gap-y-28">
           {PROJECTS.map((p, i) => (
             <Reveal key={p.slug} className={SPANS[i] ?? "md:col-span-6"} y={30} delay={i * 0.05}>
               <article>
                 <Link href={`/work/${p.slug}`} className="group block" aria-label={`Read the ${p.client} case study`}>
                 <ImageReveal
-                  className={`relative w-full overflow-hidden rounded-[4px] border hairline bg-[var(--bg-2)] ${
+                  className={`relative w-full overflow-hidden rounded-3xl border hairline bg-[var(--bg-2)] ${
                     i === 2 ? "aspect-[16/9]" : "aspect-[4/3]"
                   }`}
                 >
@@ -57,7 +57,7 @@ export default function WorkPage() {
                     <h2 className="font-display text-[clamp(1.4rem,2.6vw,2rem)] transition-colors group-hover:text-[var(--gold)]">
                       {p.client}
                     </h2>
-                    <p className="font-mono text-[12px] uppercase tracking-[0.1em] muted">
+                    <p className="font-mono text-[13.5px] uppercase tracking-[0.1em] muted">
                       {p.discipline}
                     </p>
                   </div>
@@ -70,7 +70,7 @@ export default function WorkPage() {
                     href={p.live}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--gold)]"
+                    className="mt-4 inline-flex items-center gap-2 font-mono text-[13.5px] uppercase tracking-[0.12em] text-[var(--gold)]"
                   >
                     Visit live site
                     <ArrowUpRight size={14} />
@@ -83,7 +83,7 @@ export default function WorkPage() {
       </div>
 
       <section className="border-t hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
           <div className="md:col-span-5">
             <Reveal>
               <h2 className="font-display text-[clamp(1.9rem,4vw,3rem)]">

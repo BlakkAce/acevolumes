@@ -1,17 +1,15 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getDb, dbConfigured } from "@/lib/db";
 import { clients } from "@/lib/db/schema";
 import { STATUSES, STATUS_LABEL, statusTint, usd } from "@/lib/studio/crm";
 import {
-  SESSION_COOKIE,
   STUDIO_PATH,
   studioConfigured,
 } from "@/lib/studio/config";
-import { hasSession, verifySessionToken } from "@/lib/studio/session";
+import { currentMember } from "@/lib/studio/session";
 import { LoginView } from "../login-view";
 
 export default async function ClientsPage({
@@ -53,14 +51,8 @@ async function ClientsContent({
   await connection(); // dynamic boundary
   const { gate } = await p;
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center px-4">
-        <LoginView error="expired" />
-      </div>
-    );
-  }
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
   if (!dbConfigured()) {
     return (
       <div className="mx-auto w-full max-w-5xl px-4 py-10">
@@ -70,7 +62,6 @@ async function ClientsContent({
       </div>
     );
   }
-  if (!(await hasSession())) notFound();
   const db = getDb();
   const { q, status } = await sp;
 
@@ -102,13 +93,13 @@ async function ClientsContent({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">Clients</h1>
         <div className="flex gap-2">
-          <a
+          {member.role === "admin" && <a
             href={`${base}/clients/export`}
             className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
             style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
           >
             Export CSV
-          </a>
+          </a>}
           <a
             href={`${base}/clients/new`}
             className="rounded-lg px-3 py-1.5 text-sm font-semibold"
@@ -156,7 +147,7 @@ async function ClientsContent({
       >
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-left font-mono text-[11px] uppercase tracking-wider opacity-60"
+            <tr className="border-b text-left font-mono text-[13px] uppercase tracking-wider opacity-80"
                 style={{ borderColor: "color-mix(in oklab, var(--fg) 10%, transparent)" }}>
               <th className="px-4 py-3 font-medium">Client</th>
               <th className="px-4 py-3 font-medium">Status</th>
@@ -170,7 +161,7 @@ async function ClientsContent({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center opacity-50">
+                <td colSpan={5} className="px-4 py-10 text-center opacity-80">
                   No clients {q || status ? "match this filter" : "yet — add your first"}.
                 </td>
               </tr>
@@ -185,7 +176,7 @@ async function ClientsContent({
                     <a href={`${base}/clients/${c.id}`} className="font-medium hover:underline">
                       {c.name}
                     </a>
-                    <p className="text-[12px] opacity-50">{c.company ?? "—"}</p>
+                    <p className="text-[12px] opacity-80">{c.company ?? "—"}</p>
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -214,7 +205,7 @@ async function ClientsContent({
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-[12px] opacity-40">
+      <p className="mt-3 text-[12px] opacity-80">
         {rows.length} client{rows.length === 1 ? "" : "s"} shown
       </p>
     </div>

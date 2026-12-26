@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { CURRENT_YEAR } from "@/lib/content";
+import { STUDIO_PATH, studioConfigured } from "@/lib/studio/config";
 
 const SERVICES = [
   { href: "/services#branding", label: "Graphic Design & Branding" },
@@ -22,7 +23,7 @@ const STUDIO = [
 export function SiteFooter() {
   return (
     <footer className="relative border-t hairline bg-[var(--bg-2)]">
-      <div className="mx-auto w-full max-w-[1400px] px-5 md:px-8">
+      <div className="mx-auto w-full max-w-[1600px] px-5 md:px-8">
         <div className="flex flex-col items-start justify-between gap-8 border-b hairline py-12 md:flex-row md:items-center">
           <Image
             src="/brand/logo-gold.png"
@@ -55,7 +56,7 @@ export function SiteFooter() {
           </div>
 
           <nav className="md:col-span-3" aria-label="Services">
-            <h2 className="font-mono text-[12px] uppercase tracking-[0.12em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.12em] muted">
               Services
             </h2>
             <ul className="mt-5 space-y-3">
@@ -73,7 +74,7 @@ export function SiteFooter() {
           </nav>
 
           <nav className="md:col-span-2" aria-label="Studio">
-            <h2 className="font-mono text-[12px] uppercase tracking-[0.12em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.12em] muted">
               Studio
             </h2>
             <ul className="mt-5 space-y-3">
@@ -91,7 +92,7 @@ export function SiteFooter() {
           </nav>
 
           <div className="md:col-span-2">
-            <h2 className="font-mono text-[12px] uppercase tracking-[0.12em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.12em] muted">
               Based in
             </h2>
             <address className="mt-5 space-y-1 text-[15px] not-italic leading-relaxed muted">
@@ -99,7 +100,7 @@ export function SiteFooter() {
               <p>Clients across borders</p>
               <p>Replies within one working day. Any timezone.</p>
             </address>
-            <div className="mt-4 flex flex-wrap gap-4 font-mono text-[12px] uppercase tracking-[0.08em]">
+            <div className="mt-4 flex flex-wrap gap-4 font-mono text-[13.5px] uppercase tracking-[0.08em]">
               <a href="https://www.linkedin.com/company/acevolumes" target="_blank" rel="noreferrer noopener" className="transition-colors hover:text-[var(--gold)]">LinkedIn</a>
               <a href="https://www.instagram.com/acevolumes/" target="_blank" rel="noreferrer noopener" className="transition-colors hover:text-[var(--gold)]">Instagram</a>
               <a href="https://web.facebook.com/acevolumes" target="_blank" rel="noreferrer noopener" className="transition-colors hover:text-[var(--gold)]">Facebook</a>
@@ -113,8 +114,14 @@ export function SiteFooter() {
             <a href="/privacy" className="underline transition-colors hover:text-[var(--gold)]">Privacy</a>
             {" · "}
             <a href="/terms" className="underline transition-colors hover:text-[var(--gold)]">Terms</a>
+            {studioConfigured() && (
+              <>
+                {" · "}
+                <a href={`/${STUDIO_PATH}`} rel="nofollow" className="underline transition-colors hover:text-[var(--gold)]">Team login</a>
+              </>
+            )}
           </p>
-          <p className="font-mono text-[12px] uppercase tracking-[0.09em]">
+          <p className="font-mono text-[13.5px] uppercase tracking-[0.09em]">
             Working since 2016
           </p>
         </div>

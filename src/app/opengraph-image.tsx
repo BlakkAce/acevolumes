@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { SITE } from "@/lib/seo";
 
-// Site-wide social card (1200x630): plum night, gold wordmark, tagline.
+// Site-wide social card (1200x630): warm white, near-black type, gold accent.
 // Next attaches it automatically to every page's opengraph/twitter metadata.
 export const alt = "AceVolumes: digital systems that make results easier";
 export const size = { width: 1200, height: 630 };
@@ -18,9 +18,9 @@ export default function OgImage() {
           flexDirection: "column",
           alignItems: "flex-start",
           justifyContent: "space-between",
-          background: "linear-gradient(135deg, #170a16 0%, #3B153A 100%)",
+          background: "linear-gradient(135deg, #fbf9f5 0%, #f1e3c6 100%)",
           padding: 72,
-          color: "#FBF7EE",
+          color: "#15130f",
         }}
       >
         <div
@@ -30,14 +30,14 @@ export default function OgImage() {
             gap: 18,
             fontSize: 34,
             letterSpacing: "0.32em",
-            color: "#F0C987",
+            color: "#84550c",
           }}
         >
           <div
             style={{
               width: 56,
               height: 10,
-              background: "#F0C987",
+              background: "#84550c",
               borderRadius: 5,
             }}
           />
@@ -47,7 +47,7 @@ export default function OgImage() {
           <div style={{ display: "flex", fontSize: 58, fontWeight: 800, lineHeight: 1.08 }}>
             Digital systems that
           </div>
-          <div style={{ display: "flex", fontSize: 58, fontWeight: 800, lineHeight: 1.08, color: "#F0C987" }}>
+          <div style={{ display: "flex", fontSize: 58, fontWeight: 800, lineHeight: 1.08, color: "#84550c" }}>
             make results easier.
           </div>
           <div style={{ display: "flex", fontSize: 30, opacity: 0.75 }}>

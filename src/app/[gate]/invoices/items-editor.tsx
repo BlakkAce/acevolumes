@@ -6,13 +6,13 @@ export type ItemRow = { description: string; qty: string; unitPrice: string };
 
 // Line-item editor. Client-side rows, server-computed totals (the server
 // action recalculates everything — this preview is convenience only).
-export function ItemsEditor({ initial }: { initial?: ItemRow[] }) {
+export function ItemsEditor({ initial, tax: startTax = "0" }: { initial?: ItemRow[]; tax?: string }) {
   const [rows, setRows] = useState<ItemRow[]>(
     initial && initial.length
       ? initial
       : [{ description: "", qty: "1", unitPrice: "" }],
   );
-  const [taxPct, setTaxPct] = useState<string>("0");
+  const [taxPct, setTaxPct] = useState<string>(startTax);
 
   const set = (i: number, patch: Partial<ItemRow>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -31,7 +31,7 @@ export function ItemsEditor({ initial }: { initial?: ItemRow[] }) {
 
   return (
     <div className="space-y-3">
-      <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">
+      <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">
         Line items
       </p>
       {rows.map((r, i) => (
@@ -67,7 +67,7 @@ export function ItemsEditor({ initial }: { initial?: ItemRow[] }) {
             type="button"
             onClick={() => remove(i)}
             aria-label="Remove line"
-            className="rounded-lg border text-sm opacity-50 hover:opacity-100"
+            className="rounded-lg border text-sm opacity-80 hover:opacity-100"
             style={border}
           >
             ×
@@ -84,7 +84,7 @@ export function ItemsEditor({ initial }: { initial?: ItemRow[] }) {
           + Add line
         </button>
         <div className="flex items-center gap-2 text-[13px]">
-          <label htmlFor="tax_rate" className="opacity-60">
+          <label htmlFor="tax_rate" className="opacity-80">
             Tax %
           </label>
           <input
@@ -97,7 +97,7 @@ export function ItemsEditor({ initial }: { initial?: ItemRow[] }) {
             style={border}
           />
           <span className="ml-3 tabular-nums opacity-70">
-            ${(subtotal + tax).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {(subtotal + tax).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
       </div>

@@ -1,32 +1,22 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { and, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { connection } from "next/server";
-import { getDb, dbConfigured } from "@/lib/db";
-import { clients, interactions, invoices, pageviews } from "@/lib/db/schema";
-import {
-  OPEN_STATUSES,
-  STATUSES,
-  STATUS_LABEL,
-  statusTint,
-  usd,
-} from "@/lib/studio/crm";
-import { usd as usdMoney } from "@/lib/studio/invoices";
+import { getDb } from "@/lib/db";
+import { bookings, clients, contentItems, deals, files, interactions, invoices, messages, pageviews, projects, tasks } from "@/lib/db/schema";
+import { leftSql } from "@/lib/studio/money";
+import { OPEN_STAGES, STAGE_LABEL, STAGE_TINT, dealTotals } from "@/lib/studio/deals";
+import { CALL_STEP } from "@/lib/studio/open-deal";
+import { startOfDay, usd as usdMoney } from "@/lib/studio/invoices";
 import { STUDIO_PATH, studioConfigured } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
-import { cookies } from "next/headers";
+import { currentMember } from "@/lib/studio/session";
 import { notFound } from "next/navigation";
-import { SESSION_COOKIE } from "@/lib/studio/config";
 import { LoginView } from "../login-view";
+import { CARD } from "../ui";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <p
-        className="font-mono text-[11px] uppercase tracking-[0.3em]"
-        style={{ color: "var(--accent)" }}
-      >
-        AceVolumes Studio
-      </p>
       {children}
     </div>
   );
@@ -100,34 +90,34 @@ async function TrafficSection({ base }: { base: string }) {
       style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}
     >
       <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wider opacity-60">
+        <h2 className="text-sm font-semibold uppercase tracking-wider opacity-80">
           Traffic, last 7 days
         </h2>
-        <a href={`${base}/clients`} className="text-xs opacity-40">
+        <a href={`${base}/clients`} className="text-xs opacity-80">
           first-party, cookieless
         </a>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Visits</p>
+          <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">Visits</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{Number(totals?.humans ?? 0)}</p>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Search crawler hits</p>
+          <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">Search crawler hits</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{Number(totals?.bots ?? 0)}</p>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Referrer sources</p>
+          <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">Referrer sources</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{topRefs.length}</p>
         </div>
       </div>
       <div className="mt-5 border-t pt-4" style={{ borderColor: "color-mix(in oklab, var(--fg) 10%, transparent)" }}>
-        <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Who and where, last 7 days</p>
+        <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">Who and where, last 7 days</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <div>
-            <p className="text-xs opacity-50">Top countries</p>
+            <p className="text-xs opacity-80">Top countries</p>
             <ul className="mt-2 space-y-1 text-sm tabular-nums">
-              {topCountries.length === 0 && <li className="opacity-40">No located visits yet</li>}
+              {topCountries.length === 0 && <li className="opacity-80">No located visits yet</li>}
               {topCountries.map((r) => (
                 <li key={r.country} className="flex justify-between gap-4">
                   <span className="opacity-80">{r.country}</span>
@@ -137,9 +127,9 @@ async function TrafficSection({ base }: { base: string }) {
             </ul>
           </div>
           <div>
-            <p className="text-xs opacity-50">Top cities</p>
+            <p className="text-xs opacity-80">Top cities</p>
             <ul className="mt-2 space-y-1 text-sm tabular-nums">
-              {topCities.length === 0 && <li className="opacity-40">No located visits yet</li>}
+              {topCities.length === 0 && <li className="opacity-80">No located visits yet</li>}
               {topCities.map((r) => (
                 <li key={`${r.city}-${r.country}`} className="flex justify-between gap-4">
                   <span className="truncate opacity-80">{r.city}, {r.country}</span>
@@ -149,15 +139,15 @@ async function TrafficSection({ base }: { base: string }) {
             </ul>
           </div>
           <div>
-            <p className="text-xs opacity-50">Latest visits</p>
+            <p className="text-xs opacity-80">Latest visits</p>
             <ul className="mt-2 space-y-1 text-[13px]">
               {latest.map((r, i) => (
                 <li key={i} className="flex justify-between gap-3">
                   <span className="truncate opacity-80">
                     {r.city || r.country ? `${r.city || r.country}` : "Unknown"}
-                    <span className="opacity-50"> · {r.path}</span>
+                    <span className="opacity-80"> · {r.path}</span>
                   </span>
-                  <span className="shrink-0 opacity-50">{ago(r.at)}</span>
+                  <span className="shrink-0 opacity-80">{ago(r.at)}</span>
                 </li>
               ))}
             </ul>
@@ -167,7 +157,7 @@ async function TrafficSection({ base }: { base: string }) {
       {topPaths.length > 0 ? (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Top pages</p>
+            <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">Top pages</p>
             <ul className="mt-2 space-y-1 text-sm tabular-nums">
               {topPaths.map((r) => (
                 <li key={r.path} className="flex justify-between gap-4">
@@ -178,9 +168,9 @@ async function TrafficSection({ base }: { base: string }) {
             </ul>
           </div>
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">Top referrers</p>
+            <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">Top referrers</p>
             {topRefs.length === 0 ? (
-              <p className="mt-2 text-sm opacity-40">None yet: shares and links will appear here.</p>
+              <p className="mt-2 text-sm opacity-80">None yet: shares and links will appear here.</p>
             ) : (
               <ul className="mt-2 space-y-1 text-sm tabular-nums">
                 {topRefs.map((r) => (
@@ -194,32 +184,11 @@ async function TrafficSection({ base }: { base: string }) {
           </div>
         </div>
       ) : (
-        <p className="mt-3 text-sm opacity-40">
+        <p className="mt-3 text-sm opacity-80">
           No visits logged yet. Share the site: every view lands here.
         </p>
       )}
     </section>
-  );
-}
-
-function DbSetupPanel() {
-  return (
-    <Shell>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Dashboard</h1>
-      <div
-        className="mt-8 rounded-2xl border p-8"
-        style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}
-      >
-        <p className="text-lg font-medium">One step left: connect the database</p>
-        <p className="mt-2 max-w-xl text-sm opacity-60">
-          The CRM needs its Postgres database. In Vercel: this project →
-          Storage → Create Database → Postgres, then add the offered
-          <code className="mx-1 rounded px-1 font-mono text-[12px]">DATABASE_URL</code>
-          as an environment variable and redeploy. The schema lands via
-          <code className="mx-1 rounded px-1 font-mono text-[12px]">drizzle-kit push</code>.
-        </p>
-      </div>
-    </Shell>
   );
 }
 
@@ -259,35 +228,32 @@ async function Overview({ p }: { p: Promise<{ gate: string }> }) {
   await connection(); // dynamic boundary — everything below is request-time
   const { gate } = await p;
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center px-4">
-        <LoginView error="expired" />
-      </div>
-    );
-  }
-  if (!dbConfigured()) return <DbSetupPanel />;
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
   const db = getDb();
 
-  const counts = await db
-    .select({ status: clients.status, n: sql<number>`count(*)::int` })
-    .from(clients)
-    .groupBy(clients.status);
-  const countBy = new Map(counts.map((c) => [c.status, c.n]));
-
-  const [openValue] = await db
+  const openDeals = await db
     .select({
-      total: sql<string | null>`coalesce(sum(${clients.valueUsd}), 0)::text`,
+      id: deals.id,
+      clientId: deals.clientId,
+      title: deals.title,
+      stage: deals.stage,
+      value: deals.value,
+      currency: deals.currency,
+      nextStep: deals.nextStep,
+      nextFollowUpAt: deals.nextFollowUpAt,
+      client: sql<string>`coalesce(${clients.company}, ${clients.name})`,
     })
-    .from(clients)
-    .where(inArray(clients.status, OPEN_STATUSES));
+    .from(deals)
+    .innerJoin(clients, eq(clients.id, deals.clientId))
+    .where(inArray(deals.stage, OPEN_STAGES));
 
-  const invAggs = await db
+  const admin = member.role === "admin";
+  const invAggs = !admin ? [] : await db
     .select({
       currency: invoices.currency,
-      outstanding: sql<string>`coalesce(sum(case when ${invoices.status} = 'sent' then ${invoices.total} else 0 end), 0)::text`,
-      overdue: sql<string>`coalesce(sum(case when ${invoices.status} = 'sent' and ${invoices.dueAt} < now() then ${invoices.total} else 0 end), 0)::text`,
+      outstanding: sql<string>`coalesce(sum(${leftSql}), 0)::text`,
+      overdue: sql<string>`coalesce(sum(case when ${invoices.dueAt} < current_date then ${leftSql} else 0 end), 0)::text`,
     })
     .from(invoices)
     .groupBy(invoices.currency);
@@ -301,23 +267,40 @@ async function Overview({ p }: { p: Promise<{ gate: string }> }) {
 
   const soon = new Date();
   soon.setDate(soon.getDate() + 7);
-  const followUps = await db
-    .select({
-      id: clients.id,
-      name: clients.name,
-      company: clients.company,
-      status: clients.status,
-      nextFollowUpAt: clients.nextFollowUpAt,
-    })
+  const clientFollowUps = await db
+    .select({ id: clients.id, name: clients.name, company: clients.company, due: clients.nextFollowUpAt })
     .from(clients)
-    .where(
-      and(
-        lte(clients.nextFollowUpAt, soon),
-        inArray(clients.status, ["lead", "proposal", "active", "delivered"]),
-      ),
-    )
+    .where(and(lte(clients.nextFollowUpAt, soon), ne(clients.status, "archived")))
     .orderBy(clients.nextFollowUpAt)
-    .limit(8);
+    .limit(10);
+  const calls = await db
+    .select()
+    .from(bookings)
+    .where(and(eq(bookings.status, "booked"), lte(bookings.startsAt, soon)));
+  const firm = sql<string>`coalesce(${clients.company}, ${clients.name})`;
+  const day = (d: string) => new Date(`${d}T12:00:00Z`);
+  const [myTasks, changes, contentChanges, lateBills, unanswered] = await Promise.all([
+    db.select({ id: tasks.id, title: tasks.title, due: tasks.dueOn, projectId: projects.id, project: projects.name }).from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId)).where(and(eq(tasks.assigneeId, member.id), ne(tasks.status, "done"), eq(projects.status, "active"), lte(tasks.dueOn, soon.toISOString().slice(0, 10)))).orderBy(tasks.dueOn).limit(15),
+    db.select({ id: files.id, name: files.name, at: files.decidedAt, projectId: files.projectId, who: firm }).from(files).innerJoin(clients, eq(clients.id, files.clientId)).where(eq(files.approval, "changes")).limit(10),
+    db.select({ id: contentItems.id, on: contentItems.goesOutOn, channel: contentItems.channel, clientId: contentItems.clientId, who: firm }).from(contentItems).innerJoin(clients, eq(clients.id, contentItems.clientId)).where(eq(contentItems.status, "changes")).limit(10),
+    admin ? db.select({ id: invoices.id, number: invoices.number, due: invoices.dueAt, who: firm }).from(invoices).innerJoin(clients, eq(clients.id, invoices.clientId)).where(and(eq(invoices.status, "sent"), sql`${invoices.dueAt} < current_date`, sql`(${invoices.remindedAt} is null or ${invoices.remindedAt} < now() - interval '5 days')`)).limit(10) : [],
+    db.select({ clientId: messages.clientId, who: firm, at: sql<string>`min(${messages.createdAt})` }).from(messages).innerJoin(clients, eq(clients.id, messages.clientId)).where(and(eq(messages.fromClient, true), isNull(messages.answeredAt))).groupBy(messages.clientId, clients.id).limit(10),
+  ]);
+  const booked = new Set(calls.map((b) => b.clientId));
+  const followUps = [
+    ...unanswered.map((m) => ({ key: `msg-${m.clientId}`, href: `/inbox?client=${m.clientId}`, what: "Reply to a message", who: m.who, due: new Date(m.at) })),
+    ...myTasks.map((t) => ({ key: `task-${t.id}`, href: `/projects/${t.projectId}`, what: t.title, who: t.project, due: day(t.due!) })),
+    ...changes.map((f) => ({ key: `file-${f.id}`, href: f.projectId ? `/projects/${f.projectId}?tab=files` : "/projects", what: `Change ${f.name}`, who: `${f.who} asked for changes`, due: f.at ?? new Date() })),
+    ...contentChanges.map((i) => ({ key: `post-${i.id}`, href: `/client-content?month=${i.on.slice(0, 7)}&client=${i.clientId}`, what: `Change the ${i.channel} post`, who: `${i.who} asked for changes`, due: day(i.on) })),
+    ...lateBills.map((b) => ({ key: `bill-${b.id}`, href: `/invoices/${b.id}`, what: `Chase invoice ${b.number}`, who: b.who, due: b.due! })),
+    ...calls.map((b) => ({ key: `call-${b.id}`, href: "/bookings", what: `Call with ${b.name}`, who: b.topic || b.email, due: b.startsAt })),
+    ...openDeals
+      .filter((d) => d.nextFollowUpAt && d.nextFollowUpAt <= soon && !(d.nextStep === CALL_STEP && booked.has(d.clientId)))
+      .map((d) => ({ key: `deal-${d.id}`, href: `/deals/${d.id}`, what: d.nextStep || "Follow up", who: `${d.client}, ${d.title}`, due: d.nextFollowUpAt! })),
+    ...clientFollowUps.map((c) => ({ key: `client-${c.id}`, href: `/clients/${c.id}`, what: "Follow up", who: c.company || c.name, due: c.due! })),
+  ]
+    .sort((a, b) => a.due.getTime() - b.due.getTime())
+    .slice(0, 20);
 
   const recent = await db
     .select({
@@ -339,107 +322,58 @@ async function Overview({ p }: { p: Promise<{ gate: string }> }) {
     <Shell>
       <div className="mt-2 flex items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-        <div className="flex gap-2">
-          <a
-            href={`${base}/scout`}
-            className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-            style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-          >
-            Scout
-          </a>
-          <a
-            href={`${base}/invoices`}
-            className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-            style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-          >
-            Invoices
-          </a>
-          <a
-            href={`${base}/clients`}
-            className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-            style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-          >
-            Clients
-          </a>
-          <a
-            href={`${base}/offer`}
-            className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-            style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-          >
-            Offer tool
-          </a>
-          <a
-            href={`${base}/content`}
-            className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-            style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-          >
-            Content
-          </a>
-          <a
-            href={`${base}/settings`}
-            className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-            style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-          >
-            Settings
-          </a>
-          <a
-            href={`${base}/clients/new`}
-            className="rounded-lg px-3 py-1.5 text-sm font-semibold"
-            style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
-          >
-            + Add client
-          </a>
-        </div>
       </div>
 
-      {/* pipeline row */}
-      <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {STATUSES.map((s) => (
-          <a
-            key={s}
-            href={`${base}/clients?status=${s}`}
-            className="rounded-2xl border p-4 transition-transform hover:-translate-y-0.5"
-            style={{
-              borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)",
-            }}
-          >
-            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider opacity-60">
-              <span
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ background: statusTint(s) }}
-              />
-              {STATUS_LABEL[s]}
-            </p>
-            <p className="mt-2 text-2xl font-semibold tabular-nums">
-              {countBy.get(s) ?? 0}
-            </p>
-          </a>
-        ))}
-      </div>
-
-      <div
-        className="mt-4 rounded-2xl border p-5"
-        style={{
-          borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)",
-          background: "color-mix(in oklab, var(--accent) 7%, transparent)",
-        }}
-      >
-        <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">
-          Open pipeline value (lead + proposal + active)
-        </p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums">
-          {usd(openValue?.total ?? "0")}
-        </p>
+      <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <section className={`${CARD} p-5 sm:p-7`}>
+          <h2 className="text-xl font-semibold">To do this week</h2>
+          <ul className="mt-3 divide-y divide-[var(--hairline)]">
+            {followUps.map((f) => {
+              const late = f.due.getTime() < startOfDay(new Date());
+              return (
+                <li key={f.key}>
+                  <Link href={base + f.href} className="flex items-center justify-between gap-4 py-3.5 text-[15px] hover:underline">
+                    <span>
+                      <span className="font-semibold">{f.what}</span>
+                      <span className="block text-[14px] text-[var(--fg-muted)]">{f.who}</span>
+                    </span>
+                    <span className={`shrink-0 text-[14px] font-semibold ${late ? "text-[#b3321d]" : ""}`}>
+                      {late ? "Late, " : ""}
+                      {f.due.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            {followUps.length === 0 && <li className="py-3.5 text-[15px]">Nothing due this week.</li>}
+          </ul>
+        </section>
+        <section className={`${CARD} p-5 sm:p-7`}>
+          <h2 className="text-xl font-semibold">Open deals</h2>
+          <p className="mt-2 text-3xl font-semibold tabular-nums">{dealTotals(openDeals) || openDeals.length}</p>
+          <ul className="mt-4 space-y-1">
+            {OPEN_STAGES.map((s) => (
+              <li key={s}>
+                <Link href={`${base}/deals`} className="flex items-center gap-3 py-1.5 text-[15px] hover:underline">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: STAGE_TINT[s] }} />
+                  {STAGE_LABEL[s]}
+                  <span className="ml-auto font-semibold tabular-nums">{openDeals.filter((d) => d.stage === s).length}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
 
       {/* money row */}
+      {admin && (
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <a
           href={`${base}/invoices`}
           className="rounded-2xl border p-5 transition-transform hover:-translate-y-0.5"
-          style={{ borderColor: "color-mix(in oklab, #8e8eff 30%, transparent)" }}
+          style={{ borderColor: "color-mix(in oklab, #4f4bc4 30%, transparent)" }}
         >
-          <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">
+          <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">
             Outstanding invoices (sent)
           </p>
           <p className="mt-1 text-xl font-semibold tabular-nums leading-snug">
@@ -449,9 +383,9 @@ async function Overview({ p }: { p: Promise<{ gate: string }> }) {
         <a
           href={`${base}/invoices`}
           className="rounded-2xl border p-5 transition-transform hover:-translate-y-0.5"
-          style={{ borderColor: "color-mix(in oklab, #e5484d 30%, transparent)" }}
+          style={{ borderColor: "color-mix(in oklab, #b3321d 30%, transparent)" }}
         >
-          <p className="font-mono text-[11px] uppercase tracking-wider opacity-60">
+          <p className="font-mono text-[13px] uppercase tracking-wider opacity-80">
             Overdue
           </p>
           <p className="mt-1 text-xl font-semibold tabular-nums leading-snug">
@@ -459,48 +393,20 @@ async function Overview({ p }: { p: Promise<{ gate: string }> }) {
           </p>
         </a>
       </div>
+      )}
 
       <Suspense fallback={null}>
         <TrafficSection base={base} />
       </Suspense>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6">
         <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wider opacity-60">
-            Follow-ups due / overdue
-          </h2>
-          <ul className="mt-3 space-y-2">
-            {followUps.length === 0 ? (
-              <li className="text-sm opacity-50">Nothing due this week.</li>
-            ) : (
-              followUps.map((f) => (
-                <li key={f.id}>
-                  <a
-                    href={`${base}/clients/${f.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm hover:opacity-90"
-                    style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}
-                  >
-                    <span>
-                      <span className="font-medium">{f.name}</span>
-                      <span className="opacity-50"> · {f.company ?? "—"}</span>
-                    </span>
-                    <span className="font-mono text-[12px] opacity-70">
-                      {f.nextFollowUpAt?.toISOString().slice(0, 10)}
-                    </span>
-                  </a>
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-
-        <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wider opacity-60">
+          <h2 className="text-sm font-semibold uppercase tracking-wider opacity-80">
             Latest activity
           </h2>
           <ul className="mt-3 space-y-2">
             {recent.length === 0 ? (
-              <li className="text-sm opacity-50">No interactions logged yet.</li>
+              <li className="text-sm opacity-80">No interactions logged yet.</li>
             ) : (
               recent.map((r) => (
                 <li key={r.id}>
@@ -509,11 +415,11 @@ async function Overview({ p }: { p: Promise<{ gate: string }> }) {
                     className="block rounded-xl border px-4 py-3 text-sm hover:opacity-90"
                     style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}
                   >
-                    <span className="font-mono text-[11px] uppercase tracking-wider opacity-60">
+                    <span className="font-mono text-[13px] uppercase tracking-wider opacity-80">
                       {r.type} · {r.happenedAt.toISOString().slice(0, 10)}
                     </span>
                     <p className="mt-1 line-clamp-2 opacity-90">{r.summary}</p>
-                    <p className="mt-1 text-[12px] opacity-50">{r.clientName}</p>
+                    <p className="mt-1 text-[12px] opacity-80">{r.clientName}</p>
                   </a>
                 </li>
               ))

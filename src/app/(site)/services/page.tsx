@@ -25,16 +25,16 @@ export default function ServicesPage() {
         intro="Everything below is offered today. Pick a category to see what is inside it, and one number comes back when you enquire: a fixed price with a delivery date."
       />
 
-      <div className="mx-auto w-full max-w-[1400px] px-5 py-20 md:px-8 md:py-28">
+      <div className="mx-auto w-full max-w-[1600px] px-5 py-20 md:px-8 md:py-28">
         <ServicesExplorer />
       </div>
 
       {/* Mortgage tech gets its own door. */}
       <section className="border-y hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
           <div className="md:col-span-5">
             <Reveal>
-              <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--gold)]">
+              <p className="font-mono text-[13.5px] uppercase tracking-[0.12em] text-[var(--gold)]">
                 Dedicated vertical
               </p>
               <h2 className="mt-4 font-display text-[clamp(1.9rem,4vw,3rem)]">
@@ -68,7 +68,7 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid w-full max-w-[1400px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+      <section className="mx-auto grid w-full max-w-[1600px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
         <div className="md:col-span-5">
           <Reveal>
             <h2 className="font-display text-[clamp(2rem,4.2vw,3.1rem)]">

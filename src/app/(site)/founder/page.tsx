@@ -42,12 +42,12 @@ export default function FounderPage() {
       />
 
       <section className="border-b hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] items-center gap-12 px-5 pb-16 pt-14 md:grid-cols-12 md:px-8 md:pb-24 md:pt-20">
+        <div className="mx-auto grid w-full max-w-[1600px] items-center gap-12 px-5 pb-16 pt-14 md:grid-cols-12 md:px-8 md:pb-24 md:pt-20">
           <Reveal className="md:col-span-5">
             <div className="relative mx-auto max-w-sm">
               <Amplitude values={MARK_VALUES} className="absolute -bottom-6 left-0 w-3/4 opacity-70" barClassName="bg-[var(--gold)]" />
               <div
-                className="relative overflow-hidden rounded-[4px] border hairline"
+                className="relative overflow-hidden rounded-3xl border hairline"
                 style={{ boxShadow: "24px 24px 0 -12px color-mix(in oklab, var(--accent) 22%, transparent)" }}
               >
                 <Image
@@ -63,8 +63,8 @@ export default function FounderPage() {
           </Reveal>
           <div className="md:col-span-7">
             <Reveal>
-              <p className="font-mono text-[12px] uppercase tracking-[0.22em] text-[var(--gold)]">
-                The person behind the volume
+              <p className="font-mono text-[13.5px] uppercase tracking-[0.22em] text-[var(--gold)]">
+                Founder
               </p>
               <h1 className="mt-4 font-display text-[clamp(2.8rem,6vw,5rem)] font-bold leading-[0.95] tracking-tight">
                 {FOUNDER.name}
@@ -78,7 +78,7 @@ export default function FounderPage() {
                       href={l.href}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="inline-flex items-center gap-1.5 rounded-[4px] border hairline px-4 py-2 font-mono text-[12px] uppercase tracking-[0.08em] transition-colors hover:border-[var(--accent)]"
+                      className="inline-flex items-center gap-1.5 rounded-full border hairline px-4 py-2 font-mono text-[13.5px] uppercase tracking-[0.08em] transition-colors hover:border-[var(--accent)]"
                     >
                       {l.label}
                       <ArrowUpRight size={14} />
@@ -94,15 +94,15 @@ export default function FounderPage() {
       <section className="mx-auto w-full max-w-[820px] px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <h2 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">
-            I started AceVolumes in 2016 with a simple bet.
+            AceVolumes started in 2016 with a simple bet.
           </h2>
           <div className="mt-6 space-y-5 text-[17px] leading-relaxed muted">
             <p>
-              That small businesses (lenders, agents, brands with something
-              genuinely worth selling) were being badly served by agencies
-              that talked in vague deliverables and disappeared after
-              launch. I bet that one studio, obsessed with outcomes instead
-              of invoices, could hold its own against any of them.
+              That lenders, agents and brands with something genuinely worth
+              selling were being badly served by agencies that talked in
+              vague deliverables and disappeared after launch, and that a
+              studio obsessed with outcomes could hold its own against any
+              of them.
             </p>
             <p>
               Ten years on, that bet has carried the studio from Lagos to
@@ -115,23 +115,22 @@ export default function FounderPage() {
               integrations between mortgage platforms.
             </p>
             <p>
-              I still personally touch every engagement. The promise I make
-              to every client is the one this studio runs on: a plan, a
-              fixed price, a delivery date, and work we are willing to put
-              our name on.
+              The promise to every client is the one the studio runs on: a
+              plan, a fixed price, a delivery date, and work we are willing
+              to put our name on.
             </p>
           </div>
         </Reveal>
 
         <Reveal className="mt-14">
           <h2 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
-            How I work
+            How we work
           </h2>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             {[
               {
                 t: "Listen first",
-                d: "Every project starts with questions, not a quote. I cannot price what I do not understand yet.",
+                d: "Every project starts with questions, not a quote. We cannot price what we do not understand yet.",
               },
               {
                 t: "One number, one date",
@@ -146,8 +145,8 @@ export default function FounderPage() {
                 d: "If a project is not something we would put our name on in public, we do not take it.",
               },
             ].map((c) => (
-              <div key={c.t} className="rounded-[4px] border hairline bg-[var(--bg-2)] p-6">
-                <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-[var(--gold)]">
+              <div key={c.t} className="rounded-3xl border hairline bg-[var(--bg-2)] p-6">
+                <p className="font-mono text-[13.5px] uppercase tracking-[0.14em] text-[var(--gold)]">
                   {c.t}
                 </p>
                 <p className="mt-3 text-[15px] leading-relaxed muted">{c.d}</p>
@@ -157,13 +156,13 @@ export default function FounderPage() {
         </Reveal>
 
         <Reveal className="mt-14">
-          <div className="rounded-[4px] border hairline bg-[var(--bg-2)] p-8 md:p-10">
+          <div className="rounded-3xl border hairline bg-[var(--bg-2)] p-8 md:p-10">
             <Amplitude values={MARK_VALUES} className="h-10 w-24" barClassName="bg-[var(--gold)]" />
             <p className="mt-4 font-display text-xl leading-snug md:text-2xl">
               &ldquo;We pride in delivering the very best, for the
               client in front of us, and the wider world they sell to.&rdquo;
             </p>
-            <p className="mt-3 font-mono text-[12px] uppercase tracking-[0.18em] muted">
+            <p className="mt-3 font-mono text-[13.5px] uppercase tracking-[0.18em] muted">
               {FOUNDER.name} · {FOUNDER.role}
             </p>
           </div>
@@ -173,7 +172,7 @@ export default function FounderPage() {
           <p className="text-[15px] muted">Want to work together?</p>
           <Link
             href="/contact"
-            className="mt-4 inline-flex items-center gap-2 rounded-[4px] px-7 py-3.5 font-mono text-[13px] font-semibold uppercase tracking-[0.1em] transition-transform duration-200 hover:-translate-y-0.5"
+            className="mt-4 inline-flex items-center gap-2 rounded-full px-7 py-4 text-[15px] font-semibold transition-transform duration-200 hover:-translate-y-0.5"
             style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
           >
             Start a project

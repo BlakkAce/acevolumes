@@ -1,4 +1,4 @@
-// Currency helpers shared by the public site (budget bands) and the studio
+// Currency helpers shared by the public site (enquiry budget) and the studio
 // (invoices). Static reference rates vs NGN — the owner's canonical market.
 // They are approximate by design; anything user-facing says "≈".
 
@@ -54,4 +54,13 @@ export function fmtApprox(ngnAmount: number, code: string): string {
   }
   const converted = sig2(ngnAmount / rateFor(cur));
   return `≈ ${money(converted, cur)}`;
+}
+
+/** An enquirer's own budget words plus their currency: "10000" becomes
+    "USD 10,000", "5k to 8k" becomes "USD 5k to 8k", "not sure" stays as is. */
+export function budgetText(raw: string, currency: string): string {
+  const text = raw.trim();
+  if (!/\d/.test(text)) return text;
+  const plain = /^\d[\d,\s]*$/.test(text) ? Number(text.replace(/\D/g, "")).toLocaleString("en-US") : text;
+  return `${currency.trim().toUpperCase()} ${plain}`.trim();
 }

@@ -9,47 +9,48 @@ github.com/BlakkAce/acevolumes) and a browser.
 - On the dashboard: **Add New… → Project** → find **acevolumes** → **Import**.
 - Framework preset auto-detects **Next.js**. Don't change build settings.
 
-## 2. Add the three secret env vars (before clicking Deploy)
+## 2. Add the environment variables
 
-On the same page, open **Environment Variables** and add exactly these
-three (values also live in the project's `.env.local` on this machine —
-store the passphrase in your password manager):
+Never write real values in this file: the repository can be read by others.
+Open **Environment Variables** and add these for **Production**:
 
 | Name | Value |
 | --- | --- |
-| `STUDIO_PATH` | `pine-onyx-36` |
-| `STUDIO_PASSPHRASE` | `cobalt-amend-drift-cedar-91` |
-| `SESSION_SECRET` | _(64-hex string in `.env.local` — copy it exactly)_ |
+| `STUDIO_PATH` | A private address of two or more words, such as `two-words-42` |
+| `SESSION_SECRET` | A random string of 64 characters |
+| `DATABASE_URL` | From the Postgres (Neon) database, already set |
+| `CRON_SECRET` | A random string. Monthly invoices and scheduled posts need it |
+| `STUDIO_SETUP_CODE` | A new random code of 16 characters or more, used once |
 
-Add them for **Production** and **Preview**. Then click **Deploy**.
-First build takes ~1 minute.
+Update the database (step 4) before you deploy.
 
-## 3. Verify (the Phase 1 exit test)
+## 3. Create the first admin
 
-With your deployment URL `https://acevolumes-<x>.vercel.app`:
+1. Open `https://your-site/<STUDIO_PATH>`. It shows **Create the first admin**.
+2. Enter the setup code, your name, email and a password.
+3. Remove `STUDIO_SETUP_CODE` from the environment variables. It stops working
+   as soon as one account exists, so this is only tidiness.
+4. Add everyone else under **Team**. Each person gets a private link to choose
+   their own password.
 
-1. `https://…/` — the public site loads normally.
-2. `https://…/pine-onyx-36` — login card ("Private access").
-3. Log in with the passphrase → **Dashboard** ("You are in").
-4. `https://…/admin` — hard 404 (and so is any wrong slug, including
-   typos of the real one).
-5. Bookmark `https://…/pine-onyx-36` in a private bookmarks folder.
-   Nothing on the public site links to it; it is not in any sitemap.
+## 4. The database (Neon)
 
-## 4. Optional now, needed in Phase 2: the database
-
-- Vercel dashboard → **Storage** → **Create Database → Postgres (Neon)**.
-- Copy the `DATABASE_URL` it offers and add it as a fourth env var
-  (Production + Preview).
-- The schema ships with the repo (`src/lib/db/schema.ts`); when we start
-  Phase 2 we push it with `npx drizzle-kit push` and the CRM tables exist.
+- The site stays on the Neon database it already uses.
+- Take a fresh backup first: GitHub, **Actions**, **Weekly database backup**, **Run workflow**.
+- Then run `drizzle/0001` to `0004` in order, for example in Neon's SQL editor.
+  They only add things and are safe to run twice. Deploy straight after.
+- `0004` adds one payment for each invoice already marked paid. The real payment
+  date is not known, so it uses the due date. Correct any that matter.
 
 ## Security notes
 
-- The passphrase is the only key to your client data — keep it strong and
-  private. Logins are rate-limited (5 tries / 10 min) and sessions last 30
-  days.
-- To change the secret path later: change `STUDIO_PATH` in Vercel env vars
-  and redeploy. Same for the passphrase (it logs everyone out).
-- The studio sends `noindex` headers and is deliberately absent from
-  robots.txt (that file is public — listing the path there would leak it).
+- Everyone signs in with their own email and password. Admins see everything.
+  Team members do not see invoices, monthly plans, expenses, reports, settings or the team page, and cannot
+  delete clients or deals, export the client list, or publish content.
+- Sign-in is limited to 10 tries in 10 minutes. Sessions last 30 days.
+- Switching off someone's access signs them out at once. Changing
+  `SESSION_SECRET` signs everyone out.
+- The website footer links to the sign-in page, so its address is public. The
+  accounts are the protection. The studio sends `noindex` headers.
+- The footer link is set when the site is built, so redeploy after changing
+  `STUDIO_PATH`.

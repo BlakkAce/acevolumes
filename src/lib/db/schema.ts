@@ -1,11 +1,16 @@
+import { sql } from "drizzle-orm";
 import {
+  index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   boolean,
+  date,
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // Schema locked at Phase 1 per docs/crm-plan.md — Phase 2 uses clients +
@@ -52,6 +57,8 @@ export const invoices = pgTable("invoices", {
   shareToken: text("share_token").notNull().unique(), // unguessable client view link
   issuedAt: timestamp("issued_at", { withTimezone: true }),
   dueAt: timestamp("due_at", { withTimezone: true }),
+  payUrl: text("pay_url"), // checkout link from any payment provider
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -139,3 +146,341 @@ export const mediaAssets = pgTable("media_assets", {
   data: text("data").notNull(), // base64 bytes; served publicly for Buffer/API fetches
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// Sales pipeline: one client can hold many deals and many contacts. Rolled out
+// to an existing database by drizzle/0001_deals.sql (additive, re-runnable).
+
+export const contacts = pgTable("contacts", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id")
+    .notNull()
+    .references(() => clients.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  role: text("role"),
+  email: text("email"),
+  phone: text("phone"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const deals = pgTable(
+  "deals",
+  {
+    id: serial("id").primaryKey(),
+    clientId: integer("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    service: text("service"),
+    stage: text("stage").notNull().default("new"), // see lib/studio/deals.ts
+    value: numeric("value", { precision: 12, scale: 2 }),
+    currency: text("currency").notNull().default("USD"),
+    source: text("source").notNull().default("direct"),
+    notes: text("notes"),
+    nextStep: text("next_step"),
+    nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
+    lostReason: text("lost_reason"),
+    stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("deals_client_id_idx").on(t.clientId), index("deals_stage_idx").on(t.stage)],
+);
+
+// ---------------------------------------------------------------------------
+// Studio accounts. Rolled out by drizzle/0002_team.sql.
+
+export const teamMembers = pgTable("team_members", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(), // always stored lowercase
+  role: text("role").notNull().default("member"), // admin | member
+  passwordHash: text("password_hash"), // null until the invite is accepted
+  active: boolean("active").notNull().default(true),
+  sessionVersion: integer("session_version").notNull().default(1), // +1 signs out everywhere
+  inviteHash: text("invite_hash"), // sha256 of the one-time link's token
+  inviteExpiresAt: timestamp("invite_expires_at", { withTimezone: true }),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const loginAttempts = pgTable("login_attempts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Proposals, contracts and bookings. Rolled out by drizzle/0003_sales_tools.sql.
+
+export const proposals = pgTable(
+  "proposals",
+  {
+    id: serial("id").primaryKey(),
+    dealId: integer("deal_id")
+      .notNull()
+      .references(() => deals.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    intro: text("intro"),
+    terms: text("terms"),
+    items: jsonb("items").$type<ProposalItem[]>().notNull().default([]),
+    currency: text("currency").notNull().default("USD"),
+    depositPct: integer("deposit_pct").notNull().default(50),
+    status: text("status").notNull().default("draft"), // draft | sent | accepted | declined
+    shareToken: text("share_token").notNull().unique(),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: text("decided_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("proposals_deal_id_idx").on(t.dealId)],
+);
+
+export type ProposalItem = { title: string; detail: string; price: number };
+
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: serial("id").primaryKey(),
+    // Restrict: a signed agreement must outlive tidying up of deals.
+    dealId: integer("deal_id")
+      .notNull()
+      .references(() => deals.id, { onDelete: "restrict" }),
+    proposalId: integer("proposal_id").references(() => proposals.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    currency: text("currency").notNull().default("USD"),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull().default("0"),
+    depositPct: integer("deposit_pct").notNull().default(50),
+    status: text("status").notNull().default("draft"), // draft | sent | signed
+    shareToken: text("share_token").notNull().unique(),
+    sentBy: text("sent_by"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }),
+    signedName: text("signed_name"),
+    signedEmail: text("signed_email"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    signedIp: text("signed_ip"),
+    signedAgent: text("signed_agent"),
+    signedHash: text("signed_hash"), // sha256 of title + body exactly as signed
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contracts_deal_id_idx").on(t.dealId)],
+);
+
+/** One row (id 1): when calls can be booked. No row means booking is closed. */
+export const bookingHours = pgTable("booking_hours", {
+  id: integer("id").primaryKey(),
+  open: boolean("open").notNull().default(false),
+  timezone: text("timezone").notNull(),
+  days: integer("days").array().notNull(), // 0 Sunday to 6 Saturday
+  startMinute: integer("start_minute").notNull(),
+  endMinute: integer("end_minute").notNull(),
+  lengthMinutes: integer("length_minutes").notNull(),
+  noticeHours: integer("notice_hours").notNull(),
+});
+
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: serial("id").primaryKey(),
+    clientId: integer("client_id").references(() => clients.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    topic: text("topic"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    timezone: text("timezone").notNull(), // the visitor's
+    status: text("status").notNull().default("booked"), // booked | done | missed | cancelled
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  // Two people can never hold the same time, even if they press at once.
+  (t) => [uniqueIndex("bookings_slot_idx").on(t.startsAt).where(sql`${t.status} <> 'cancelled'`)],
+);
+
+// ---------------------------------------------------------------------------
+// Delivery, money and communication. Rolled out by drizzle/0004_agency.sql.
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: serial("id").primaryKey(),
+    clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    dealId: integer("deal_id").unique().references(() => deals.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    service: text("service"),
+    status: text("status").notNull().default("active"), // active | paused | done
+    dueOn: date("due_on"),
+    budget: numeric("budget", { precision: 12, scale: 2 }),
+    currency: text("currency").notNull().default("USD"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("projects_client_id_idx").on(t.clientId)],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    assigneeId: integer("assignee_id").references(() => teamMembers.id, { onDelete: "set null" }),
+    dueOn: date("due_on"),
+    status: text("status").notNull().default("todo"), // todo | doing | done
+    milestone: boolean("milestone").notNull().default(false), // shown to the client
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tasks_project_id_idx").on(t.projectId)],
+);
+
+export const onboardingItems = pgTable(
+  "onboarding_items",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (t) => [index("onboarding_items_project_id_idx").on(t.projectId)],
+);
+
+/** One private link per client. Replacing the token closes the old link. */
+export const portals = pgTable("portals", {
+  clientId: integer("client_id").primaryKey().references(() => clients.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  open: boolean("open").notNull().default(true),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+});
+
+export const files = pgTable(
+  "files",
+  {
+    id: serial("id").primaryKey(),
+    clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    projectId: integer("project_id").references(() => projects.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    mime: text("mime"),
+    size: integer("size"),
+    data: text("data"), // base64, for small uploads
+    url: text("url"), // or a link to a bigger file kept elsewhere
+    addedBy: text("added_by").notNull(),
+    fromClient: boolean("from_client").notNull().default(false),
+    shared: boolean("shared").notNull().default(false),
+    approval: text("approval").notNull().default("none"), // none | waiting | approved | changes
+    feedback: text("feedback"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("files_client_id_idx").on(t.clientId)],
+);
+
+export const outreachSteps = pgTable(
+  "outreach_steps",
+  {
+    id: serial("id").primaryKey(),
+    dealId: integer("deal_id").notNull().references(() => deals.id, { onDelete: "cascade" }),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    dueOn: date("due_on").notNull(),
+    status: text("status").notNull().default("waiting"), // waiting | sent | stopped
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [index("outreach_steps_deal_id_idx").on(t.dealId)],
+);
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: serial("id").primaryKey(),
+    invoiceId: integer("invoice_id").notNull().references(() => invoices.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    paidOn: date("paid_on").notNull(),
+    method: text("method"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("payments_invoice_id_idx").on(t.invoiceId)],
+);
+
+/** A monthly fee. On nextOn a draft invoice is made and the date moves on a month. */
+export const retainers = pgTable("retainers", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("USD"),
+  dayOfMonth: integer("day_of_month").notNull(),
+  nextOn: date("next_on").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const expenses = pgTable("expenses", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "set null" }),
+  what: text("what").notNull(),
+  category: text("category").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("USD"),
+  spentOn: date("spent_on").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const timeEntries = pgTable(
+  "time_entries",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    memberId: integer("member_id").notNull().references(() => teamMembers.id, { onDelete: "restrict" }),
+    minutes: integer("minutes").notNull(),
+    workedOn: date("worked_on").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("time_entries_project_id_idx").on(t.projectId)],
+);
+
+/** The clock someone has running now: one each. */
+export const timers = pgTable("timers", {
+  memberId: integer("member_id").primaryKey().references(() => teamMembers.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  note: text("note"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: serial("id").primaryKey(),
+    clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    fromClient: boolean("from_client").notNull(),
+    author: text("author").notNull(),
+    via: text("via").notNull().default("portal"), // portal | website (website notes never show in a portal)
+    body: text("body").notNull(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }), // when our team replied or closed it
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("messages_client_id_idx").on(t.clientId)],
+);
+
+export const contentItems = pgTable(
+  "content_items",
+  {
+    id: serial("id").primaryKey(),
+    clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    caption: text("caption").notNull(),
+    link: text("link"), // the design or video to look at
+    goesOutOn: date("goes_out_on").notNull(),
+    status: text("status").notNull().default("draft"), // draft | waiting | approved | changes | posted
+    feedback: text("feedback"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("content_items_client_id_idx").on(t.clientId)],
+);

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <div className="mx-auto w-full max-w-[720px] px-5 py-16 md:px-8">
-      <p className="font-mono text-[12px] uppercase tracking-[0.3em] text-[var(--gold)]">
+      <p className="font-mono text-[13.5px] uppercase tracking-[0.3em] text-[var(--gold)]">
         Legal
       </p>
       <h1 className="mt-3 font-display text-4xl tracking-tight">Privacy Policy</h1>
@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           <ul className="mt-3 list-disc space-y-2 pl-6">
             <li>
               <strong>Enquiry details.</strong> When you submit the contact form
-              we receive your name, email, company, service and budget selection,
+              we receive your name, email, company, service and budget,
               and your brief. This is stored in our private studio database as a
               lead and delivered to acevolumesofficial@gmail.com.
             </li>

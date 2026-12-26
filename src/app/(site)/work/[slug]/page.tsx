@@ -43,18 +43,18 @@ export default async function CaseStudyPage({
         { name: project.client, path: `/work/${project.slug}` },
       ])} />
       <header className="border-b hairline bg-[var(--bg-2)]">
-        <div className="mx-auto w-full max-w-[1400px] px-5 pb-16 pt-14 md:px-8 md:pb-20 md:pt-20">
+        <div className="mx-auto w-full max-w-[1600px] px-5 pb-16 pt-14 md:px-8 md:pb-20 md:pt-20">
           <Reveal>
             <Link
               href="/work"
-              className="inline-flex items-center gap-2.5 font-mono text-[12px] uppercase tracking-[0.1em] muted transition-colors hover:text-[var(--gold)]"
+              className="inline-flex items-center gap-2.5 font-mono text-[13.5px] uppercase tracking-[0.1em] muted transition-colors hover:text-[var(--gold)]"
             >
               <ArrowLeft size={14} />
               All work
             </Link>
           </Reveal>
           <Reveal delay={0.06} className="mt-8">
-            <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--gold)]">
+            <p className="font-mono text-[13.5px] uppercase tracking-[0.12em] text-[var(--gold)]">
               {project.discipline}
             </p>
           </Reveal>
@@ -70,7 +70,7 @@ export default async function CaseStudyPage({
             {project.services.map((s) => (
               <span
                 key={s}
-                className="rounded-full border hairline px-4 py-2 font-mono text-[11.5px] uppercase tracking-[0.07em]"
+                className="rounded-full border hairline px-4 py-2 font-mono text-[13.5px] uppercase tracking-[0.07em]"
               >
                 {s}
               </span>
@@ -82,7 +82,7 @@ export default async function CaseStudyPage({
                 href={project.live}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex items-center gap-2.5 font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--gold)]"
+                className="group inline-flex items-center gap-2.5 font-mono text-[13.5px] uppercase tracking-[0.12em] text-[var(--gold)]"
               >
                 Visit live site
                 <ArrowUpRight size={14} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
@@ -92,8 +92,8 @@ export default async function CaseStudyPage({
         </div>
       </header>
 
-      <section className="mx-auto w-full max-w-[1400px] px-5 pt-16 md:px-8 md:pt-20">
-        <ImageReveal className="relative aspect-[16/9] w-full overflow-hidden rounded-[4px] border hairline">
+      <section className="mx-auto w-full max-w-[1600px] px-5 pt-16 md:px-8 md:pt-20">
+        <ImageReveal className="relative aspect-[16/9] w-full overflow-hidden rounded-3xl border hairline">
           <div className="relative h-full w-full">
             <Image
               src={project.image}
@@ -107,7 +107,7 @@ export default async function CaseStudyPage({
         </ImageReveal>
       </section>
 
-      <section className="mx-auto grid w-full max-w-[1400px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+      <section className="mx-auto grid w-full max-w-[1600px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
         <div className="md:col-span-4">
           <div className="md:sticky md:top-28">
             <Reveal>
@@ -123,7 +123,7 @@ export default async function CaseStudyPage({
       </section>
 
       <section className="border-y hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
           <div className="md:col-span-4">
             <div className="md:sticky md:top-28">
               <Reveal>
@@ -135,7 +135,7 @@ export default async function CaseStudyPage({
             {project.approach.map((a, i) => (
               <Reveal as="li" key={a} delay={i * 0.05} className="border-b hairline first:border-t">
                 <div className="grid gap-3 py-7 sm:grid-cols-[3rem_1fr]">
-                  <span className="font-mono text-[12px] text-[var(--gold)]">0{i + 1}</span>
+                  <span className="font-mono text-[13.5px] text-[var(--gold)]">0{i + 1}</span>
                   <p className="max-w-[54ch] text-[16px] leading-relaxed">{a}</p>
                 </div>
               </Reveal>
@@ -144,7 +144,7 @@ export default async function CaseStudyPage({
         </div>
       </section>
 
-      <section className="mx-auto grid w-full max-w-[1400px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+      <section className="mx-auto grid w-full max-w-[1600px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
         <div className="md:col-span-4">
           <Reveal>
             <h2 className="font-display text-[clamp(1.8rem,3.6vw,2.6rem)]">The outcome.</h2>
@@ -162,9 +162,9 @@ export default async function CaseStudyPage({
       </section>
 
       <section className="border-t hairline bg-[var(--bg-2)]">
-        <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-5 py-16 md:flex-row md:items-center md:justify-between md:px-8 md:py-20">
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-5 py-16 md:flex-row md:items-center md:justify-between md:px-8 md:py-20">
           <Reveal>
-            <p className="font-mono text-[12px] uppercase tracking-[0.12em] muted">Next project</p>
+            <p className="font-mono text-[13.5px] uppercase tracking-[0.12em] muted">Next project</p>
             <Link
               href={`/work/${next.slug}`}
               className="group mt-3 inline-flex items-center gap-4 font-display text-[clamp(1.5rem,3vw,2.2rem)] transition-colors hover:text-[var(--gold)]"

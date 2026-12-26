@@ -2,21 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { clients, interactions } from "@/lib/db/schema";
-import { hasSession } from "@/lib/studio/session";
+import { clients, contracts, deals, interactions, invoices } from "@/lib/db/schema";
+import { requireAdmin, requireSession } from "@/lib/studio/session";
 import { STUDIO_PATH } from "@/lib/studio/config";
 import { isStatus } from "@/lib/studio/crm";
 
 // Every action re-verifies the session server-side (defence in depth —
 // the hidden path is layer one, this is layer two).
-
-async function requireSession() {
-  if (!(await hasSession())) {
-    throw new Error("Unauthenticated");
-  }
-}
 
 function str(fd: FormData, k: string): string {
   return String(fd.get(k) ?? "").trim();
@@ -75,7 +69,7 @@ export async function createClient(fd: FormData) {
       summary: note,
     });
   }
-  revalidatePath("/clients");
+  revalidatePath("/[gate]", "layout");
   redirect(`/${STUDIO_PATH}/clients/${row.id}`);
 }
 
@@ -90,8 +84,7 @@ export async function updateClient(fd: FormData) {
     .update(clients)
     .set({ ...f, updatedAt: new Date() })
     .where(eq(clients.id, id));
-  revalidatePath(`/clients/${id}`);
-  revalidatePath("/clients");
+  revalidatePath("/[gate]", "layout");
 }
 
 export async function setClientStatus(fd: FormData) {
@@ -104,8 +97,7 @@ export async function setClientStatus(fd: FormData) {
     .update(clients)
     .set({ status, updatedAt: new Date() })
     .where(eq(clients.id, id));
-  revalidatePath(`/clients/${id}`);
-  revalidatePath("/clients");
+  revalidatePath("/[gate]", "layout");
 }
 
 export async function addInteraction(fd: FormData) {
@@ -121,15 +113,23 @@ export async function addInteraction(fd: FormData) {
     summary,
     happenedAt: dateOrNull(fd, "happened_at") ?? new Date(),
   });
-  revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/[gate]", "layout");
 }
 
 export async function deleteClient(fd: FormData) {
-  await requireSession();
+  await requireAdmin();
   const id = Number(str(fd, "id"));
   if (!Number.isSafeInteger(id)) return;
-  const db = getDb();
-  await db.delete(clients).where(eq(clients.id, id));
-  revalidatePath("/clients");
+  const kept = await getDb().transaction(async (tx) => {
+    // Invoices and signed agreements are records, so a client who has any stays.
+    const mine = inArray(contracts.dealId, tx.select({ id: deals.id }).from(deals).where(eq(deals.clientId, id)));
+    if (await tx.$count(invoices, eq(invoices.clientId, id))) return true;
+    if (await tx.$count(contracts, and(mine, eq(contracts.status, "signed")))) return true;
+    await tx.delete(contracts).where(mine);
+    await tx.delete(clients).where(eq(clients.id, id));
+    return false;
+  });
+  if (kept) redirect(`/${STUDIO_PATH}/clients/${id}?kept=1`);
+  revalidatePath("/[gate]", "layout");
   redirect(`/${STUDIO_PATH}/clients`);
 }

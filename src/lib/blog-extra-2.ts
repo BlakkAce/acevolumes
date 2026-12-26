@@ -255,7 +255,7 @@ export const POSTS_EXTRA_2: Post[] = [
         items: [
           "Ask at the happiness peak: right after delivery, right after the compliment, right after the renewal. That is when the yes is free.",
           "Make it one tap: a short link or QR code that opens the review box directly. Every extra step halves completion. Save the direct link in your phone and in your email signature.",
-          "Ask personally: 'David here, glad the site launched well. Would you write two lines about it on Google? It genuinely helps our small studio.' Named, specific asks convert; blast messages do not.",
+          "Ask personally: 'Glad the site launched well. Would you write two lines about it on Google? It genuinely helps other owners find us.' Named, specific asks convert; blast messages do not.",
           "Reply to every review, good or bad, within days. Replies show prospective customers what you are like after the sale, which is exactly what they are scanning for.",
           "Repeat monthly, never in bursts. A steady trickle looks real; twenty reviews in one week looks orchestrated, and platforms notice.",
         ],
@@ -281,7 +281,7 @@ export const POSTS_EXTRA_2: Post[] = [
       },
       {
         q: "How do I ask without sounding desperate?",
-        a: "Ask personally, briefly, and tie it to the specific win: 'Glad the launch went smoothly, would you share two lines on Google? It helps a small studio like ours a lot.' That is confidence, not begging.",
+        a: "Ask personally, briefly, and tie it to the specific win: 'Glad the launch went smoothly, would you share two lines on Google? It helps other owners find us.' That is confidence, not begging.",
       },
       {
         q: "Can I delete a bad Google review?",

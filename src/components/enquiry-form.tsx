@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { CheckCircle, PaperPlaneTilt, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import { CATALOG } from "@/lib/content";
+import { CURRENCY_CHOICES, budgetText } from "@/lib/currency";
 
 const NEEDS = [
   { id: "branding", label: "Branding" },
@@ -29,32 +30,10 @@ const PARAM_MAP: Record<string, string> = {
 
 type Status = "idle" | "error" | "sending" | "sent" | "fallback";
 
-// Canonical budget bands in NGN; labels convert to the visitor's chosen
-// currency via the shared static-rate table (approximate, marked with ≈).
-import { CURRENCY_CHOICES, fmtApprox } from "@/lib/currency";
-
-const BANDS: { value: string; ngn: [number, number | null] | null }[] = [
-  { value: "Under ₦250,000", ngn: [0, 250000] },
-  { value: "₦250,000 to ₦500,000", ngn: [250000, 500000] },
-  { value: "₦500,000 to ₦1,000,000", ngn: [500000, 1000000] },
-  { value: "Over ₦1,000,000", ngn: [1000000, null] },
-  { value: "Not sure yet", ngn: null },
-];
-
-function bandLabel(band: (typeof BANDS)[number], currency: string): string {
-  if (!band.ngn) return band.value;
-  const [lo, hi] = band.ngn;
-  if (lo === 0) return `Under ${fmtApprox(hi ?? 0, currency)}`;
-  if (hi === null) {
-    return `Over ${fmtApprox(lo, currency)}`;
-  }
-  return `${fmtApprox(lo, currency)} to ${fmtApprox(hi, currency)}`;
-}
-
 const inputClass =
-  "w-full rounded-[4px] border hairline bg-[var(--bg)] px-4 py-3.5 text-[15.5px] text-[var(--fg)] transition-colors duration-200 placeholder:text-[var(--fg-muted)]/70 focus:border-[var(--accent)] focus:outline-none";
+  "w-full rounded-3xl border hairline bg-[var(--bg)] px-4 py-3.5 text-[15.5px] text-[var(--fg)] transition-colors duration-200 placeholder:text-[var(--fg-muted)]/70 focus:border-[var(--accent)] focus:outline-none";
 
-const labelClass = "mb-2 block font-mono text-[11.5px] uppercase tracking-[0.1em] muted";
+const labelClass = "mb-2 block font-mono text-[13.5px] uppercase tracking-[0.1em] muted";
 
 /**
  * Reads ?service= from the query so a link from the services page can preselect
@@ -72,7 +51,6 @@ function EnquiryFormInner() {
   const reduce = useReducedMotion();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<Status>("idle");
-  const [currency, setCurrency] = useState("USD");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const requested = searchParams.get("service") ?? "";
@@ -112,7 +90,7 @@ function EnquiryFormInner() {
 
     const company = String(data.get("company") ?? "").trim();
     const service = String(data.get("service") ?? "").trim();
-    const budget = String(data.get("budget") ?? "").trim();
+    const budget = budgetText(String(data.get("budget") ?? ""), String(data.get("currency") ?? ""));
 
     const subject = encodeURIComponent(`Project enquiry from ${name}`);
     const bodyLines = [
@@ -120,7 +98,7 @@ function EnquiryFormInner() {
       `Email: ${email}`,
       `Company: ${company || "-"}`,
       `Service: ${service || "-"}`,
-      `Budget: ${budget ? `${budget}${currency !== "NGN" ? ` (${currency})` : ""}` : "-"}`,
+      `Budget: ${budget || "-"}`,
       "",
       brief,
     ];
@@ -202,7 +180,7 @@ function EnquiryFormInner() {
             Your name
           </label>
           <input id="name" name="name" className={inputClass} placeholder="Adaeze Okonkwo" />
-          {errors.name && <p className="mt-2 text-[13px] text-[#d4553f]">{errors.name}</p>}
+          {errors.name && <p className="mt-2 text-[13px] text-[#b3321d]">{errors.name}</p>}
         </div>
         <div>
           <label className={labelClass} htmlFor="email">
@@ -215,53 +193,15 @@ function EnquiryFormInner() {
             className={inputClass}
             placeholder="you@company.com"
           />
-          {errors.email && <p className="mt-2 text-[13px] text-[#d4553f]">{errors.email}</p>}
+          {errors.email && <p className="mt-2 text-[13px] text-[#b3321d]">{errors.email}</p>}
         </div>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <div>
-          <label className={labelClass} htmlFor="company">
-            Company
-          </label>
-          <input id="company" name="company" className={inputClass} placeholder="Optional" />
-        </div>
-        <div>
-          <label className={labelClass} htmlFor="budget">
-            Budget range
-          </label>
-          <select id="budget" name="budget" className={inputClass} defaultValue="">
-            <option value="" disabled>
-              Select a range
-            </option>
-            {BANDS.map((b) => (
-              <option key={b.value} value={b.value}>
-                {bandLabel(b, currency)}
-              </option>
-            ))}
-          </select>
-          <div className="mt-2 flex items-center gap-2">
-            <label className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--fg-muted)]" htmlFor="currency">
-              Currency
-            </label>
-            <select
-              id="currency"
-              name="currency"
-              className="rounded-[4px] border hairline bg-[var(--bg)] px-3 py-2 text-[13.5px] text-[var(--fg)] focus:border-[var(--accent)] focus:outline-none"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-            >
-              {CURRENCY_CHOICES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <span className="text-[11.5px] text-[var(--fg-muted)]">
-              {currency === "NGN" ? "" : "approximate conversion"}
-            </span>
-          </div>
-        </div>
+      <div>
+        <label className={labelClass} htmlFor="company">
+          Company
+        </label>
+        <input id="company" name="company" className={inputClass} placeholder="Optional" />
       </div>
 
       <div>
@@ -270,7 +210,7 @@ function EnquiryFormInner() {
           {NEEDS.map((n) => (
             <label
               key={n.id}
-              className="cursor-pointer rounded-full border hairline px-5 py-2.5 font-mono text-[12px] uppercase tracking-[0.08em] transition-colors duration-200 has-checked:border-[var(--accent)] has-checked:bg-[var(--accent)] has-checked:text-[var(--accent-fg)] hover:border-[var(--accent)]"
+              className="cursor-pointer rounded-full border hairline px-5 py-2.5 font-mono text-[13.5px] uppercase tracking-[0.08em] transition-colors duration-200 has-checked:border-[var(--accent)] has-checked:bg-[var(--accent)] has-checked:text-[var(--accent-fg)] hover:border-[var(--accent)]"
             >
               <input
                 type="radio"
@@ -286,6 +226,38 @@ function EnquiryFormInner() {
       </div>
 
       <div>
+        <label className={labelClass} htmlFor="budget">
+          How much are you willing to invest in this project?
+        </label>
+        <div className="flex gap-3">
+          <select
+            name="currency"
+            aria-label="Currency"
+            defaultValue="USD"
+            className="rounded-3xl border hairline bg-[var(--bg)] px-4 py-3.5 text-[15.5px] text-[var(--fg)] focus:border-[var(--accent)] focus:outline-none"
+          >
+            {CURRENCY_CHOICES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <input
+            id="budget"
+            name="budget"
+            maxLength={80}
+            autoComplete="off"
+            aria-describedby="budget-hint"
+            className={inputClass}
+            placeholder="For example, 10,000"
+          />
+        </div>
+        <p id="budget-hint" className="mt-2 text-[14px] muted">
+          A rough figure is fine. Not sure yet? Leave it blank and we will advise.
+        </p>
+      </div>
+
+      <div>
         <label className={labelClass} htmlFor="brief">
           About the project
         </label>
@@ -296,11 +268,11 @@ function EnquiryFormInner() {
           className={`${inputClass} resize-y`}
           placeholder="What you sell, who buys it, what you have tried so far, and when you want it live."
         />
-        {errors.brief && <p className="mt-2 text-[13px] text-[#d4553f]">{errors.brief}</p>}
+        {errors.brief && <p className="mt-2 text-[13px] text-[#b3321d]">{errors.brief}</p>}
       </div>
 
       {status === "error" && (
-        <p className="flex items-center gap-2.5 text-[14px] text-[#d4553f]">
+        <p className="flex items-center gap-2.5 text-[14px] text-[#b3321d]">
           <WarningCircle size={18} weight="fill" />
           Check the highlighted fields and try again.
         </p>
@@ -314,7 +286,7 @@ function EnquiryFormInner() {
       )}
 
       {status === "fallback" && (
-        <p className="flex items-start gap-2.5 text-[14px] text-[#d4553f]">
+        <p className="flex items-start gap-2.5 text-[14px] text-[#b3321d]">
           <WarningCircle size={18} weight="fill" className="mt-[2px] shrink-0" />
           The delivery service could not be reached, so we opened your email app
           instead. Or write to us directly at acevolumesofficial@gmail.com.

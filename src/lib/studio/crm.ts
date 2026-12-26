@@ -30,15 +30,15 @@ export function isStatus(v: string): v is ClientStatus {
 export function statusTint(s: ClientStatus): string {
   switch (s) {
     case "lead":
-      return "#8e8eff";
+      return "#4f4bc4";
     case "proposal":
-      return "#f0c987"; // gold
+      return "#84550c"; // gold
     case "active":
-      return "#4cc38a";
+      return "#1a7044";
     case "delivered":
-      return "#54b9c5";
+      return "#1d6b86";
     case "archived":
-      return "#9b9b9b";
+      return "#6a645a";
   }
 }
 

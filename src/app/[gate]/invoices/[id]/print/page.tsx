@@ -1,17 +1,15 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { getDb, dbConfigured } from "@/lib/db";
-import { clients, invoiceItems, invoices } from "@/lib/db/schema";
-import { displayStatus } from "@/lib/studio/invoices";
+import { invoices } from "@/lib/db/schema";
+import { sheetData } from "@/lib/studio/invoice-sheet-data";
 import {
-  SESSION_COOKIE,
   STUDIO_PATH,
   studioConfigured,
 } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
+import { currentMember } from "@/lib/studio/session";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 
 export default async function InvoicePrintPage({
@@ -36,8 +34,7 @@ async function Print({ p }: { p: Promise<{ gate: string; id: string }> }) {
   await connection();
   const { gate, id: idRaw } = await p;
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) notFound();
+  if ((await currentMember())?.role !== "admin") notFound();
   if (!dbConfigured()) notFound();
   const id = Number(idRaw);
   if (!Number.isSafeInteger(id)) notFound();
@@ -45,36 +42,11 @@ async function Print({ p }: { p: Promise<{ gate: string; id: string }> }) {
 
   const [inv] = await db.select().from(invoices).where(eq(invoices.id, id)).limit(1);
   if (!inv) notFound();
-  const [client] = await db.select().from(clients).where(eq(clients.id, inv.clientId)).limit(1);
-  const items = await db
-    .select()
-    .from(invoiceItems)
-    .where(eq(invoiceItems.invoiceId, id))
-    .orderBy(asc(invoiceItems.position));
-
   return (
-    <div className="min-h-[100dvh] bg-[#efe9ec] py-8">
+    <div className="min-h-[100dvh] bg-[#f6f1e7] py-8">
       <InvoiceSheet
         printButton
-        data={{
-          number: inv.number,
-          currency: inv.currency,
-          status: displayStatus(inv),
-          issuedAt: inv.issuedAt,
-          dueAt: inv.dueAt,
-          subtotal: inv.subtotal,
-          tax: inv.tax,
-          total: inv.total,
-          paymentInstructions: inv.paymentInstructions,
-          clientName: client?.name ?? "—",
-          clientCompany: client?.company ?? null,
-          clientEmail: client?.email ?? null,
-          items: items.map((it) => ({
-            description: it.description,
-            qty: it.qty,
-            unitPrice: it.unitPrice,
-          })),
-        }}
+        data={await sheetData(inv)}
       />
     </div>
   );

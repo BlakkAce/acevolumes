@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // The dashboard still cryptographically verifies the session server-side —
 // this fence is for correct statuses and not leaking that the studio exists.
 
-const PUBLIC_ROUTES = ["/", "/about", "/blog", "/contact", "/founder", "/mortgage", "/services", "/work", "/privacy", "/terms", "/thank-you"];
+const PUBLIC_ROUTES = ["/", "/about", "/blog", "/contact", "/founder", "/mortgage", "/services", "/work", "/privacy", "/terms", "/thank-you", "/book"];
 const PATH_RE = /^[a-z0-9]+(-[a-z0-9]+)+$/;
 
 export function middleware(req: NextRequest) {
@@ -18,7 +18,6 @@ export function middleware(req: NextRequest) {
   const configured =
     slug.length >= 6 &&
     PATH_RE.test(slug) &&
-    (process.env.STUDIO_PASSPHRASE ?? "").trim().length >= 12 &&
     (process.env.SESSION_SECRET ?? "").trim().length >= 32;
 
   const base = `/${slug}`;
@@ -40,13 +39,16 @@ export function middleware(req: NextRequest) {
     PUBLIC_ROUTES.some(
       (p) => pathname === p || (p !== "/" && pathname.startsWith(`${p}/`)),
     ) ||
-    // Public read-only client invoice links (unguessable tokens).
+    // Client links to invoices, proposals and contracts (unguessable tokens).
     pathname.startsWith("/api/track") ||
     pathname.startsWith("/api/cron") ||
     pathname.startsWith("/api/social") ||
     pathname.startsWith("/api/media") ||
     pathname.startsWith("/api/social/preview") ||
     pathname.startsWith("/invoice/") ||
+    pathname.startsWith("/proposal/") ||
+    pathname.startsWith("/contract/") ||
+    pathname.startsWith("/portal/") ||
     // Generated metadata routes (opengraph-image, icons): extensionless.
     pathname.startsWith("/opengraph-image") ||
     pathname.startsWith("/twitter-image") ||
@@ -58,7 +60,7 @@ export function middleware(req: NextRequest) {
     /\.(svg|webmanifest|txt|xml)$/i.test(pathname)
   ) {
     const res = NextResponse.next();
-    if (pathname.startsWith("/invoice/")) {
+    if (/^\/(invoice|proposal|contract|portal)\//.test(pathname)) {
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
     return res;

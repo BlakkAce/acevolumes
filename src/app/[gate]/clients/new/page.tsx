@@ -1,13 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import {
-  SESSION_COOKIE,
   STUDIO_PATH,
   studioConfigured,
 } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
+import { currentMember } from "@/lib/studio/session";
 import { LoginView } from "../../login-view";
 import { ClientFields } from "../../client-fields";
 import { createClient } from "../actions";
@@ -34,20 +32,14 @@ async function NewClient({ p }: { p: Promise<{ gate: string }> }) {
   await connection(); // dynamic boundary
   const { gate } = await p;
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center px-4">
-        <LoginView error="expired" />
-      </div>
-    );
-  }
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10">
       <a
         href={`/${STUDIO_PATH}/clients`}
-        className="font-mono text-[12px] opacity-50 hover:opacity-100"
+        className="font-mono text-[12px] opacity-80 hover:opacity-100"
       >
         ← Clients
       </a>
@@ -61,7 +53,7 @@ async function NewClient({ p }: { p: Promise<{ gate: string }> }) {
         <div>
           <label
             htmlFor="first_note"
-            className="mb-1 block font-mono text-[11px] uppercase tracking-wider opacity-60"
+            className="mb-1 block font-mono text-[13px] uppercase tracking-wider opacity-80"
           >
             How did this lead arrive? (first timeline note, optional)
           </label>

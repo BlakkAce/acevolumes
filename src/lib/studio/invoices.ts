@@ -12,10 +12,9 @@ export type InvoiceItemRow = {
 };
 
 /** Next number for the current year: AV-2026-001… */
-export async function nextInvoiceNumber(): Promise<string> {
+export async function nextInvoiceNumber(db: Pick<ReturnType<typeof getDb>, "select"> = getDb()): Promise<string> {
   const year = new Date().getFullYear();
   const prefix = `AV-${year}-`;
-  const db = getDb();
   const [row] = await db
     .select({
       max: sql<string | null>`max(${invoices.number})`,
@@ -58,10 +57,10 @@ export function startOfDay(d: Date): number {
 }
 
 export const STATUS_STYLE: Record<string, { tint: string; label: string }> = {
-  draft: { tint: "#9b9b9b", label: "Draft" },
-  sent: { tint: "#8e8eff", label: "Sent" },
-  overdue: { tint: "#e5484d", label: "Overdue" },
-  paid: { tint: "#4cc38a", label: "Paid" },
+  draft: { tint: "#5a544a", label: "Draft" },
+  sent: { tint: "#4f4bc4", label: "Sent" },
+  overdue: { tint: "#b3321d", label: "Overdue" },
+  paid: { tint: "#1a7044", label: "Paid" },
 };
 
 

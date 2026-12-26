@@ -46,7 +46,7 @@ export default function ContactPage() {
       />
 
       <section aria-label="What happens next" className="border-b hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-8 px-5 py-12 md:grid-cols-3 md:px-8">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-4 px-5 py-12 md:grid-cols-3 md:px-8">
           {[
             ["1", "We reply within one working day",
               "Usually with a few sharp questions first. We cannot price what we do not understand yet."],
@@ -55,7 +55,7 @@ export default function ContactPage() {
             ["3", "Work starts, and you watch",
               "Progress every Friday until launch, then training for your team and ninety days of reporting."],
           ].map(([n, t, d]) => (
-            <Reveal key={n} className="flex gap-5">
+            <Reveal key={n} className="glass flex gap-5 rounded-3xl p-7">
               <span aria-hidden className="font-display text-[2.4rem] leading-none text-[var(--gold)]">
                 {n}
               </span>
@@ -68,7 +68,7 @@ export default function ContactPage() {
         </div>
       </section>
 
-      <div className="mx-auto grid w-full max-w-[1400px] gap-14 px-5 py-20 md:grid-cols-12 md:gap-16 md:px-8 md:py-28">
+      <div className="mx-auto grid w-full max-w-[1600px] gap-14 px-5 py-20 md:grid-cols-12 md:gap-16 md:px-8 md:py-28">
         <div className="md:col-span-7">
           <EnquiryForm />
         </div>
@@ -84,7 +84,7 @@ export default function ContactPage() {
           </Reveal>
 
           <Reveal delay={0.06} className="mt-8">
-            <h2 className="font-mono text-[11.5px] uppercase tracking-[0.1em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.1em] muted">
               Direct
             </h2>
             <a
@@ -94,7 +94,7 @@ export default function ContactPage() {
               acevolumesofficial@gmail.com
             </a>
             <a
-              href={`https://wa.me/${FOUNDER.whatsapp}?text=${encodeURIComponent("Hi David, I'd like to discuss a project.")}`}
+              href={`https://wa.me/${FOUNDER.whatsapp}?text=${encodeURIComponent("Hi AceVolumes, I'd like to discuss a project.")}`}
               target="_blank"
               rel="noreferrer noopener"
               className="mt-4 inline-flex items-center gap-2 rounded-full border hairline px-5 py-2.5 font-display text-[14px] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
@@ -104,7 +104,7 @@ export default function ContactPage() {
           </Reveal>
 
           <Reveal delay={0.12} className="mt-10">
-            <h2 className="font-mono text-[11.5px] uppercase tracking-[0.1em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.1em] muted">
               Studio hours
             </h2>
             <p className="mt-3 max-w-[30ch] text-[15.5px] leading-relaxed muted">
@@ -114,7 +114,7 @@ export default function ContactPage() {
           </Reveal>
 
           <Reveal delay={0.18} className="mt-10">
-            <h2 className="font-mono text-[11.5px] uppercase tracking-[0.1em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.1em] muted">
               Where we are
             </h2>
             <address className="mt-3 text-[15.5px] not-italic leading-relaxed muted">
@@ -125,7 +125,7 @@ export default function ContactPage() {
       </div>
 
       <section className="border-t hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-24">
           <div className="md:col-span-4">
             <Reveal>
               <h2 className="font-display text-[clamp(1.8rem,3.6vw,2.6rem)]">

@@ -67,7 +67,7 @@ export const PROJECTS: Project[] = [
     client: "HCMG Command",
     discipline: "Mortgage Technology",
     year: "2026",
-    image: "/img/mortgage-tech.jpg",
+    image: "/img/mortgage-tech-neutral.jpg",
     summary:
       "The custom loan pipeline and CRM behind a mortgage group's daily work.",
     challenge:
@@ -257,7 +257,7 @@ export const STEPS = [
 export const VALUES = [
   {
     title: "Experienced team",
-    body: "The person who hears your brief is the person who builds it. No junior handoffs.",
+    body: "Strategy, design and development work from one plan, so nothing gets lost between your brief and the build.",
   },
   {
     title: "Tailored strategies",

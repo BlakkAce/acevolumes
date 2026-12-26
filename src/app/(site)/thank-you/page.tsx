@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function ThankYouPage() {
   return (
     <div className="mx-auto w-full max-w-[720px] px-5 py-24 md:px-8">
-      <p className="font-mono text-[12px] uppercase tracking-[0.3em] text-[var(--gold)]">
+      <p className="font-mono text-[13.5px] uppercase tracking-[0.3em] text-[var(--gold)]">
         Received
       </p>
       <h1 className="mt-3 font-display text-4xl tracking-tight">

@@ -188,7 +188,7 @@ const BASE_POSTS: Post[] = [
       },
       {
         t: "cta",
-        text: "AceVolumes publishes its working model openly: founder-built, one hour of your time, live in weeks, every reply within one working day. Start a project or see the work.",
+        text: "AceVolumes publishes its working model openly: one fixed price, one hour of your time, live in weeks, every reply within one working day. Start a project or see the work.",
       },
     ],
     faq: [

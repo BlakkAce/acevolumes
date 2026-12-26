@@ -12,7 +12,13 @@ import { useScroll } from "motion/react";
  * Only mounted on wide screens with a fine pointer and motion allowed;
  * everywhere else the 2D constellation field stands in.
  */
-export function Hero3D({ target }: { target: React.RefObject<HTMLElement | null> }) {
+export function Hero3D({
+  target,
+  color = 0xf0c987,
+}: {
+  target: React.RefObject<HTMLElement | null>;
+  color?: number;
+}) {
   const mountRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: target as React.RefObject<HTMLElement>,
@@ -70,7 +76,7 @@ export function Hero3D({ target }: { target: React.RefObject<HTMLElement | null>
     const nodeGeo = new THREE.BufferGeometry();
     nodeGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const nodeMat = new THREE.PointsMaterial({
-      color: 0xf0c987,
+      color,
       size: 0.028,
       transparent: true,
       opacity: 0.85,
@@ -93,9 +99,9 @@ export function Hero3D({ target }: { target: React.RefObject<HTMLElement | null>
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linePos), 3));
     const lineMat = new THREE.LineBasicMaterial({
-      color: 0xf0c987,
+      color,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.22,
       depthWrite: false,
     });
     group.add(new THREE.LineSegments(lineGeo, lineMat));
@@ -162,7 +168,7 @@ export function Hero3D({ target }: { target: React.RefObject<HTMLElement | null>
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };
-  }, [scrollYProgress]);
+  }, [scrollYProgress, color]);
 
   return (
     <div

@@ -78,7 +78,7 @@ export default async function BlogPost({
     headline: post.title,
     description: post.description,
     datePublished: post.date,
-    author: { "@type": "Person", name: "David Olawuni", url: "https://acevolumes.vercel.app/founder" },
+    author: { "@type": "Organization", name: "AceVolumes", url: "https://acevolumes.vercel.app" },
     publisher: { "@type": "Organization", name: "AceVolumes", url: "https://acevolumes.vercel.app" },
     mainEntityOfPage: `https://acevolumes.vercel.app/blog/${post.slug}`,
     keywords: post.keywords.join(", "),
@@ -97,7 +97,7 @@ export default async function BlogPost({
     <article className="mx-auto w-full max-w-3xl px-5 py-16 md:px-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
-      <p className="font-mono text-[12px] uppercase tracking-[0.12em] muted">
+      <p className="font-mono text-[13.5px] uppercase tracking-[0.12em] muted">
         {new Date(`${post.date}T12:00:00Z`).toUTCString().slice(5, 16)} · answers: {post.answers}
       </p>
       <h1 className="mt-3 font-display text-[clamp(1.8rem,4vw,2.8rem)] leading-tight">{post.title}</h1>
@@ -124,8 +124,8 @@ export default async function BlogPost({
       </div>
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         {others.map((o) => (
-          <Link key={o.slug} href={`/blog/${o.slug}`} className="rounded-2xl border p-5 transition-transform hover:-translate-y-0.5" style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}>
-            <p className="font-mono text-[11px] uppercase tracking-wider muted">Next guide</p>
+          <Link key={o.slug} href={`/blog/${o.slug}`} className="glass rounded-3xl p-6 transition-transform hover:-translate-y-0.5">
+            <p className="font-mono text-[13.5px] uppercase tracking-wider muted">Next guide</p>
             <p className="mt-2 font-display leading-snug">{o.title}</p>
           </Link>
         ))}

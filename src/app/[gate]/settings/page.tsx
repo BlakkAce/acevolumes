@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
@@ -7,9 +6,9 @@ import { getDb, dbConfigured } from "@/lib/db";
 import { socialAccounts, agentRuns } from "@/lib/db/schema";
 import { desc } from "drizzle-orm";
 import { STUDIO_PATH, studioConfigured } from "@/lib/studio/config";
-import { verifySessionToken } from "@/lib/studio/session";
-import { SESSION_COOKIE } from "@/lib/studio/config";
+import { currentMember, requireAdmin } from "@/lib/studio/session";
 import { LoginView } from "../login-view";
+import { NoAccess } from "../ui";
 import { metaOf, saveConnection } from "@/lib/social/store";
 import { bufferChannels, bufferAccounts, BufferError } from "@/lib/social/buffer";
 import { GateStream } from "../gate-stream";
@@ -19,12 +18,6 @@ import { GateStream } from "../gate-stream";
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10">
-      <p
-        className="font-mono text-[11px] uppercase tracking-[0.3em]"
-        style={{ color: "var(--accent)" }}
-      >
-        AceVolumes Studio
-      </p>
       {children}
     </div>
   );
@@ -32,6 +25,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 async function syncBuffer(formData: FormData) {
   "use server";
+  await requireAdmin();
   const key = String(formData.get("account") ?? "1") === "2" ? "2" : "1";
   const token = bufferAccounts().find((a) => a.key === key)?.token;
   if (!dbConfigured() || !token) return;
@@ -75,6 +69,7 @@ async function syncBuffer(formData: FormData) {
 
 async function forgetChannel(formData: FormData) {
   "use server";
+  await requireAdmin();
   const platform = String(formData.get("platform") ?? "");
   if (!["facebook", "instagram", "x", "linkedin"].includes(platform)) return;
   if (!dbConfigured()) return;
@@ -123,15 +118,9 @@ async function Settings({
   if (!studioConfigured() || gate !== STUDIO_PATH) notFound();
   // Runtime data: session + DB reads + possible auto-sync. Never prerendered.
   await connection();
-  const store = await cookies();
-  if (!verifySessionToken(store.get(SESSION_COOKIE)?.value)) {
-    return (
-      <Shell>
-        <LoginView error="expired" />
-      </Shell>
-    );
-  }
-  const base = `/${STUDIO_PATH}`;
+  const member = await currentMember();
+  if (!member) return <LoginView error="expired" />;
+  if (member.role !== "admin") return <NoAccess />;
   const q = await sp;
   const connectResult = typeof q.connect === "string" ? q.connect : "";
 
@@ -193,13 +182,6 @@ async function Settings({
     <Shell>
       <div className="mt-2 flex items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-        <a
-          href={`${base}/dashboard`}
-          className="rounded-lg border px-3 py-1.5 text-sm opacity-75 hover:opacity-100"
-          style={{ borderColor: "color-mix(in oklab, var(--fg) 18%, transparent)" }}
-        >
-          Dashboard
-        </a>
       </div>
 
       {autoSynced.length > 0 ? (
@@ -213,10 +195,10 @@ async function Settings({
         </p>
       ) : null}
 
-      <h2 className="mt-8 font-mono text-[11px] uppercase tracking-[0.2em] opacity-50">
+      <h2 className="mt-8 font-mono text-[13px] uppercase tracking-[0.2em] opacity-80">
         Buffer — the delivery layer
       </h2>
-      <p className="mt-3 max-w-2xl text-sm opacity-60">
+      <p className="mt-3 max-w-2xl text-sm opacity-80">
         Buffer is the only connection method: it owns the platform logins and
         does the posting. The studio drafts, you approve, Buffer delivers.
         The moment an account token exists, its channels are detected and
@@ -234,7 +216,7 @@ async function Settings({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold">{acc.label}</p>
                 <span
-                  className="rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider"
+                  className="rounded-full px-2.5 py-0.5 font-mono text-[13px] uppercase tracking-wider"
                   style={{ color: has ? (synced ? "#1a7a4d" : "var(--gold)") : "var(--fg-muted)" }}
                 >
                   {has ? (synced ? "connected" : "token set — sync pending") : "no token"}
@@ -249,7 +231,7 @@ async function Settings({
                   }}
                 >
                   Last sync: {lastSync(acc.key)!.summary.replace(`Buffer account ${acc.key} `, "").replace(" sync result: ", ": ")}{" "}
-                  <span className="opacity-50">({lastSync(acc.key)!.createdAt.toUTCString().slice(5, 22)} UTC)</span>
+                  <span className="opacity-80">({lastSync(acc.key)!.createdAt.toUTCString().slice(5, 22)} UTC)</span>
                 </p>
               ) : null}
               {has ? null : (
@@ -278,7 +260,7 @@ async function Settings({
         })}
       </div>
 
-      <h2 className="mt-10 font-mono text-[11px] uppercase tracking-[0.2em] opacity-50">
+      <h2 className="mt-10 font-mono text-[13px] uppercase tracking-[0.2em] opacity-80">
         Detected channels
       </h2>
       <div className="mt-3 grid gap-3">
@@ -291,11 +273,11 @@ async function Settings({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold">{PLATFORM_LABEL[platform]}</p>
-                  {row?.handle ? <p className="text-xs opacity-60">{row.handle}</p> : null}
+                  {row?.handle ? <p className="text-xs opacity-80">{row.handle}</p> : null}
                 </div>
                 <div className="flex items-center gap-2">
                   <span
-                    className="rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider"
+                    className="rounded-full px-2.5 py-0.5 font-mono text-[13px] uppercase tracking-wider"
                     style={{ color: status === "connected" ? "#1a7a4d" : "var(--fg-muted)" }}
                   >
                     {status === "connected" ? `connected via account ${String(m.bufferAccountKey ?? "1")}` : status}
@@ -315,21 +297,21 @@ async function Settings({
         })}
       </div>
 
-      <h2 className="mt-10 font-mono text-[11px] uppercase tracking-[0.2em] opacity-50">
+      <h2 className="mt-10 font-mono text-[13px] uppercase tracking-[0.2em] opacity-80">
         Automation
       </h2>
       <div className="mt-3 grid gap-3 text-sm">
         <div className="rounded-2xl border p-4" style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}>
           <p className="font-semibold">Scribe (drafts)</p>
-          <p className="mt-1 opacity-60">Daily 05:30 UTC. Fills the Content queue for the next 7 days in brand voice.</p>
+          <p className="mt-1 opacity-80">Daily 05:30 UTC. Fills the Content queue for the next 7 days in brand voice.</p>
         </div>
         <div className="rounded-2xl border p-4" style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}>
           <p className="font-semibold">Scheduler (delivery)</p>
-          <p className="mt-1 opacity-60">Daily 06:00 UTC. Approved, due posts go to Buffer with their images and schedules.</p>
+          <p className="mt-1 opacity-80">Daily 06:00 UTC. Approved, due posts go to Buffer with their images and schedules.</p>
         </div>
         <div className="rounded-2xl border p-4" style={{ borderColor: "color-mix(in oklab, var(--fg) 12%, transparent)" }}>
           <p className="font-semibold">Database backups</p>
-          <p className="mt-1 opacity-60">Sundays 03:00 UTC via GitHub Actions, encrypted. Runbook: docs/backups.md.</p>
+          <p className="mt-1 opacity-80">Sundays 03:00 UTC via GitHub Actions, encrypted. Runbook: docs/backups.md.</p>
         </div>
       </div>
     </Shell>

@@ -4,7 +4,7 @@ import Link from "next/link";
 export default function NotFound() {
   return (
     <main
-      className="flex min-h-screen flex-col items-center justify-center gap-5 px-5 text-center"
+      className="theme-studio flex min-h-screen flex-col items-center justify-center gap-5 px-5 text-center"
       style={{ background: "var(--bg)", color: "var(--fg)" }}
     >
       <p

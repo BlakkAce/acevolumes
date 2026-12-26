@@ -1,10 +1,12 @@
 "use server";
 
+import { CURRENCY_CHOICES, budgetText } from "@/lib/currency";
+import { openDeal } from "@/lib/studio/open-deal";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { dbConfigured, getDb } from "@/lib/db";
-import { clients, interactions } from "@/lib/db/schema";
+import { clients, interactions, messages } from "@/lib/db/schema";
 
 // Public enquiry capture: every website enquiry becomes a Lead in the CRM
 // (source: website) the moment it is submitted. The FormSubmit email is a
@@ -64,7 +66,7 @@ export async function submitEnquiry(
   const summary = [
     `Website enquiry`,
     service ? `Wants: ${service}` : null,
-    budget ? `Budget: ${budget}${currency && currency !== "NGN" ? ` (${currency})` : ""}` : null,
+    budget ? `Budget: ${budgetText(budget, currency)}` : null,
     company ? `Company: ${company}` : null,
     "",
     brief,
@@ -108,6 +110,19 @@ export async function submitEnquiry(
       summary,
     });
   }
-  revalidatePath("/clients");
+
+  // A plain figure becomes the deal's value; anything else stays in the notes.
+  const plain = /^[\d,\s]+(\.\d+)?$/.test(budget) ? Number(budget.replace(/[,\s]/g, "")) : 0;
+  await openDeal({
+    clientId,
+    title: service || "Website enquiry",
+    service: service || null,
+    source: "website",
+    value: plain > 0 && plain < 1e10 ? plain.toFixed(2) : null,
+    currency: CURRENCY_CHOICES.includes(currency) ? currency : "USD",
+    notes: summary,
+  });
+  await db.insert(messages).values({ clientId, fromClient: true, author: name, body: summary, via: "website" });
+  revalidatePath("/[gate]", "layout");
   return { ok: true, stored: true };
 }

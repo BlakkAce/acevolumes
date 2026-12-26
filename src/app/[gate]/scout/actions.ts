@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, dbConfigured } from "@/lib/db";
 import { clients, interactions } from "@/lib/db/schema";
-import { hasSession } from "@/lib/studio/session";
+import { startOutreach } from "@/lib/studio/outreach";
+import { openDeal } from "@/lib/studio/open-deal";
+import { requireSession } from "@/lib/studio/session";
 import { STUDIO_PATH } from "@/lib/studio/config";
 import { classifyWebsite, scanMany, type ScanResult } from "@/lib/studio/gap-scan";
 import { placesConfigured, searchPlaces, type PlaceHit } from "@/lib/studio/places";
@@ -23,10 +25,6 @@ export type ScoutRow = {
   saved: boolean;
   existed?: boolean;
 };
-
-async function requireSession() {
-  if (!(await hasSession())) throw new Error("Unauthenticated");
-}
 
 function filterByWebsiteStatus(
   rows: ScoutRow[],
@@ -170,7 +168,15 @@ export async function saveScoutedLead(row: {
     type: "note",
     summary: summaryBits.join(" · "),
   });
-  revalidatePath("/clients");
+  const dealId = await openDeal({
+    clientId: created.id,
+    title: row.service || "Website improvement",
+    service: row.service,
+    source: row.via === "google" ? "scout" : "clientscout",
+    notes: summaryBits.join(" · "),
+  });
+  if (dealId) await db.transaction((tx) => startOutreach(tx, dealId, row.name, row.gaps));
+  revalidatePath("/[gate]", "layout");
   return { ok: true };
 }
 

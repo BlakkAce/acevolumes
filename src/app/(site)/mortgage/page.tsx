@@ -28,15 +28,15 @@ export default function MortgagePage() {
 
       {/* Delivered record. */}
       <section aria-label="Delivered mortgage work" className="border-b hairline">
-        <div className="mx-auto w-full max-w-[1400px] px-5 py-16 md:px-8">
+        <div className="mx-auto w-full max-w-[1600px] px-5 py-16 md:px-8">
           <Reveal>
-            <h2 className="font-mono text-[12px] uppercase tracking-[0.12em] muted">
+            <h2 className="font-mono text-[13.5px] uppercase tracking-[0.12em] muted">
               Delivered and audited by this studio
             </h2>
           </Reveal>
-          <ul className="mt-8 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {MORTGAGE_RECORD.map((r, i) => (
-              <Reveal as="li" key={r} delay={i * 0.06} className="border-l-2 border-[var(--gold)] pl-5">
+              <Reveal as="li" key={r} delay={i * 0.06} className="glass rounded-3xl p-7">
                 <p className="max-w-[26ch] text-[15.5px] font-medium leading-snug">{r}</p>
               </Reveal>
             ))}
@@ -45,7 +45,7 @@ export default function MortgagePage() {
       </section>
 
       {/* Seven areas, editorial rows. */}
-      <section className="mx-auto w-full max-w-[1400px] px-5 py-20 md:px-8 md:py-28">
+      <section className="mx-auto w-full max-w-[1600px] px-5 py-20 md:px-8 md:py-28">
         <Reveal>
           <h2 className="max-w-[18ch] font-display text-[clamp(2rem,4.6vw,3.4rem)]">
             What we build for mortgage teams.
@@ -56,7 +56,7 @@ export default function MortgagePage() {
             <Reveal key={a.title} className="border-b hairline" delay={0.03}>
               <div className="grid gap-4 py-9 md:grid-cols-12 md:gap-10">
                 <div className="flex items-baseline gap-4 md:col-span-5">
-                  <span className="font-mono text-[12px] text-[var(--gold)]">0{i + 1}</span>
+                  <span className="font-mono text-[13.5px] text-[var(--gold)]">0{i + 1}</span>
                   <h3 className="font-display text-[clamp(1.3rem,2.4vw,1.8rem)]">{a.title}</h3>
                 </div>
                 <p className="max-w-[58ch] text-[15.5px] leading-relaxed muted md:col-span-7">
@@ -70,7 +70,7 @@ export default function MortgagePage() {
 
       {/* ARIVE implementation consulting, grouped workstreams. */}
       <section className="border-y hairline bg-[var(--bg-2)]">
-        <div className="mx-auto grid w-full max-w-[1400px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+        <div className="mx-auto grid w-full max-w-[1600px] gap-12 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
           <div className="md:col-span-4">
             <div className="md:sticky md:top-28">
               <Reveal>
@@ -84,11 +84,11 @@ export default function MortgagePage() {
                 workstream.
               </Reveal>
               <Reveal delay={0.14} className="mt-10 hidden md:block">
-                <ImageReveal className="relative aspect-[4/3] overflow-hidden rounded-[4px] border hairline">
+                <ImageReveal className="relative aspect-[4/3] overflow-hidden rounded-3xl border hairline">
                   <div className="relative h-full w-full">
                     <Image
-                      src="/img/mortgage-tech.jpg"
-                      alt="A loan pipeline dashboard in plum and gold"
+                      src="/img/mortgage-tech-neutral.jpg"
+                      alt="A loan pipeline dashboard"
                       fill
                       sizes="30vw"
                       className="object-cover"
@@ -107,7 +107,7 @@ export default function MortgagePage() {
                     {c.items.map((item) => (
                       <li
                         key={item}
-                        className="rounded-full border hairline px-4 py-2 font-mono text-[11.5px] uppercase tracking-[0.07em]"
+                        className="rounded-full border hairline px-4 py-2 font-mono text-[13.5px] uppercase tracking-[0.07em]"
                       >
                         {item}
                       </li>
@@ -121,7 +121,7 @@ export default function MortgagePage() {
       </section>
 
       {/* Honest scoping + CTA. */}
-      <section className="mx-auto grid w-full max-w-[1400px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
+      <section className="mx-auto grid w-full max-w-[1600px] gap-10 px-5 py-20 md:grid-cols-12 md:px-8 md:py-28">
         <div className="md:col-span-6">
           <Reveal>
             <h2 className="max-w-[18ch] font-display text-[clamp(1.9rem,4vw,3rem)]">
