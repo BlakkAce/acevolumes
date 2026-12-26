@@ -555,7 +555,8 @@ export const doNotEmail = pgTable("do_not_email", {
 /** A single row, id 1. */
 export const leadSettings = pgTable("lead_settings", {
   id: integer("id").primaryKey(),
-  active: boolean("active").notNull().default(true),
+  active: boolean("active").notNull().default(true), // no longer used
+  automation: boolean("automation").notNull().default(false), // works by itself all day
   autoSend: boolean("auto_send").notNull().default(false),
   dailyLimit: integer("daily_limit").notNull().default(15),
   senderName: text("sender_name").notNull().default(""),

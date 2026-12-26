@@ -1,5 +1,5 @@
 import { randomBytes } from "crypto";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { clients, deals, doNotEmail, interactions, leadSearches, leadSettings, messages, prospectEmails, prospects } from "@/lib/db/schema";
 import { addDays, today } from "@/lib/studio/form";
@@ -7,6 +7,7 @@ import { moveDealIn } from "@/lib/studio/move-deal";
 import { openDeal } from "@/lib/studio/open-deal";
 import { classifyWebsite } from "@/lib/studio/gap-scan";
 import { canReceive, checkWebsite, hostOf } from "./check";
+import { CITIES } from "./cities";
 import { GAPS, firstEmail, followUp, footer } from "./copy";
 import { findBusinesses, type Listing } from "./directory";
 import { MIN_SCORE } from "./kinds";
@@ -64,11 +65,27 @@ export async function addProspects(list: Listing[], from: { searchId?: number; p
   return made.length;
 }
 
+/** Lines up the next city for each kind of business still switched on. Paused cities count as visited. */
+async function nextCities(): Promise<void> {
+  const db = getDb();
+  const all = await db.select().from(leadSearches);
+  const tidy = (p: string) => p.split(",")[0].trim().toLowerCase();
+  const add = [...new Set(all.filter((s) => s.active).map((s) => `${s.kind} ${s.country}`))].flatMap((key) => {
+    const [kind, country] = key.split(" ");
+    const mine = all.filter((s) => s.kind === kind && s.country === country);
+    if (mine.some((s) => s.active && !s.fetchedAt)) return [];
+    const been = new Set(mine.map((s) => tidy(s.place)));
+    const place = CITIES[country]?.find((c) => !been.has(tidy(c)));
+    return place ? [{ kind, country, place }] : [];
+  });
+  if (add.length) await db.insert(leadSearches).values(add);
+}
+
 async function find(): Promise<number> {
   const db = getDb();
   const due = await db.select().from(leadSearches)
     .where(and(eq(leadSearches.active, true), or(isNull(leadSearches.fetchedAt), lt(leadSearches.fetchedAt, new Date(Date.now() - 90 * 864e5)))))
-    .orderBy(sql`${leadSearches.fetchedAt} nulls first`, asc(leadSearches.id)).limit(4);
+    .orderBy(sql`${leadSearches.fetchedAt} nulls first`, asc(leadSearches.id)).limit(3);
   let added = 0;
   for (const s of due) {
     try {
@@ -77,7 +94,8 @@ async function find(): Promise<number> {
       await db.update(leadSearches).set({ fetchedAt: new Date(), found: s.found + n, error: null }).where(eq(leadSearches.id, s.id));
     } catch (e) {
       const known = e instanceof Error && /directory|find “|too big/.test(e.message);
-      await db.update(leadSearches).set({ error: known ? e.message : "The map directory did not answer. It will be tried again on the next run." }).where(eq(leadSearches.id, s.id));
+      const hopeless = e instanceof Error && /find “|too big/.test(e.message);
+      await db.update(leadSearches).set({ ...(hopeless ? { fetchedAt: new Date(), active: false } : {}), error: known ? e.message : "The map directory did not answer. It will be tried again on the next run." }).where(eq(leadSearches.id, s.id));
     }
     await new Promise((r) => setTimeout(r, 1500));
   }
@@ -94,8 +112,8 @@ async function checkOne(p: Prospect): Promise<string> {
   const r = await checkWebsite(p.website!);
   if (r.state === "unchecked") return save({ status: "unchecked", note: r.why });
   const base = { findings: r.findings, score: r.score };
-  if (r.score < MIN_SCORE) return save({ ...base, status: "no_fit", note: "Their website is in good shape" });
-  if (r.noPitch) return save({ ...base, status: "no_fit", note: "Their website asks not to be sent offers" });
+  if (r.score < MIN_SCORE) return save({ ...base, email: p.email ?? r.email, status: "no_fit", note: "Their website is in good shape" });
+  if (r.noPitch) return save({ ...base, email: p.email ?? r.email, status: "no_fit", note: "Their website asks not to be sent offers" });
   const options = [...new Set([p.email, r.email])].filter((e): e is string => Boolean(e && /^[^\s@<>",;]+@[^\s@<>",;]+\.[a-z]{2,}$/.test(e)));
   let email: string | null = null;
   for (const e of options) if (!email && (await canReceive(e))) email = e;
@@ -103,24 +121,20 @@ async function checkOne(p: Prospect): Promise<string> {
   const [[blocked], [known], [twin]] = await Promise.all([
     db.select().from(doNotEmail).where(eq(doNotEmail.email, email)),
     db.select({ id: clients.id }).from(clients).where(sql`lower(${clients.email}) = ${email}`).limit(1),
-    db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.email, email), ne(prospects.id, p.id), isNotNull(prospects.checkedAt))).limit(1),
+    db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.email, email), ne(prospects.id, p.id), isNotNull(prospects.checkedAt), notInArray(prospects.status, ["found", "no_fit", "unchecked"]))).limit(1),
   ]);
   if (blocked || known || twin) return save({ ...base, email, status: "no_fit", note: blocked ? "On the do-not-email list" : known ? "Already in your clients" : "Same email as another prospect" });
   return save({ ...base, email, ...firstEmail(p.name, p.host!, r.findings), status: "ready", note: null });
 }
 
-async function check(limit: number, until: number): Promise<{ checked: number; ready: number }> {
+async function check(limit: number, want: number, until: number): Promise<{ checked: number; ready: number }> {
   const db = getDb();
-  const s = await leadConfig();
-  const [{ n }] = await db.select({ n: count() }).from(prospects).where(inArray(prospects.status, ["ready", "approved"]));
-  const enough = Math.max(40, s.dailyLimit * 4); // a fresh check beats a big, ageing pile
-  if (n >= enough) return { checked: 0, ready: 0 };
   const list = await db.select({ p: prospects }).from(prospects).leftJoin(leadSearches, eq(leadSearches.id, prospects.searchId))
     .where(and(eq(prospects.status, "found"), isNotNull(prospects.website), or(isNull(prospects.searchId), eq(leadSearches.active, true))))
     .orderBy(sql`${prospects.searchId} is not null`, sql`random()`).limit(limit);
   let i = 0, ready = 0, checked = 0;
   await Promise.all(Array.from({ length: 5 }, async () => {
-    while (i < list.length && Date.now() < until) {
+    while (i < list.length && ready < want && Date.now() < until) {
       const { p } = list[i++];
       const got = await checkOne(p).catch((e) => { console.error("lead check failed", e instanceof Error ? e.message : e); return "error"; });
       checked++;
@@ -128,6 +142,31 @@ async function check(limit: number, until: number): Promise<{ checked: number; r
     }
   }));
   return { checked, ready };
+}
+
+/** Twelve an hour is one every five minutes. */
+export const LEADS_PER_RUN = 12;
+/** Past this many waiting, checks would be out of date before anyone wrote to them. */
+export const PILE = 300;
+
+async function hunt(until: number): Promise<string> {
+  const db = getDb();
+  const [{ n: pile }] = await db.select({ n: count() }).from(prospects).where(inArray(prospects.status, ["ready", "approved"]));
+  if (pile >= PILE) return `${pile} are already waiting to be emailed, so it stopped looking for more.`;
+  const total = { added: 0, checked: 0, ready: 0 };
+  // Check who we have, and fetch more places only when they run out.
+  for (let round = 0; round < 12 && total.ready < LEADS_PER_RUN && Date.now() < until - 15_000; round++) {
+    const c = await check(60, LEADS_PER_RUN - total.ready, until);
+    total.checked += c.checked;
+    total.ready += c.ready;
+    if (c.checked >= 20) continue;
+    await nextCities();
+    const before = await db.$count(leadSearches, and(eq(leadSearches.active, true), isNull(leadSearches.fetchedAt)));
+    const n = await find();
+    total.added += n;
+    if (!n && !before && !c.checked) break;
+  }
+  return `${total.added} businesses found, ${total.checked} websites checked, ${total.ready} ready to email.`;
 }
 
 /** Never write to this address again, whatever it was attached to. */
@@ -139,7 +178,7 @@ export async function stopEmail(email: string, reason: string) {
   });
 }
 
-async function send(until: number): Promise<{ sent: number; problem?: string }> {
+async function send(most: number, until: number): Promise<{ sent: number; problem?: string }> {
   const db = getDb();
   const s = await leadConfig();
   if (!canSend(s)) return { sent: 0 };
@@ -149,7 +188,7 @@ async function send(until: number): Promise<{ sent: number; problem?: string }> 
     db.select({ sent: count(), bad: sql<number>`(count(*) filter (where ${prospectEmails.status} = 'bounced'))::int` }).from(prospectEmails).where(gte(prospectEmails.createdAt, new Date(Date.now() - 14 * 864e5))),
   ]);
   if (recent.bad >= 3 && recent.bad / recent.sent > 0.08) return { sent: 0, problem: "Sending is paused: too many addresses bounced in the last two weeks, and continuing would hurt your mailbox." };
-  let room = s.dailyLimit - usedToday;
+  let room = Math.min(most, s.dailyLimit - usedToday);
   if (room <= 0) return { sent: 0 };
   const queue = await db.select().from(prospects)
     .where(or(
@@ -283,7 +322,7 @@ export async function checkReplies(): Promise<void> {
 }
 
 /** The whole job, in the order that is safe if it is cut short: answers, sending, finding, checking. */
-export async function runLeads({ sending }: { sending: boolean }): Promise<string> {
+export async function runLeads({ most }: { most: number }): Promise<string> {
   const until = Date.now() + 210_000;
   const said = await alone(290, async () => {
     const out: string[] = [];
@@ -293,17 +332,66 @@ export async function runLeads({ sending }: { sending: boolean }): Promise<strin
       out.push(answers === null ? "Could not open the mailbox, so nothing was sent." : `${answers} new ${answers === 1 ? "reply" : "replies"}.`);
     }
     // Without knowing who answered, a follow-up could go to someone already talking to us.
-    if (sending && answers !== null) {
-      const r = await send(until - 60_000);
+    if (most > 0 && answers !== null) {
+      const r = await send(most, until - 60_000);
       out.push(`${r.sent} ${r.sent === 1 ? "email" : "emails"} sent.`);
       if (r.problem) out.push(r.problem);
-    } else if (!sending) out.push("No emails go out at the weekend.");
-    const added = await find();
-    const c = await check(150, until);
-    out.push(`${added} businesses found, ${c.checked} websites checked, ${c.ready} ready to email.`);
+    }
+    out.push(await hunt(until));
     return out.join(" ");
   });
   if (said === null) return "It is already running. Give it a few minutes.";
   await getDb().update(leadSettings).set({ lastRunAt: new Date(), lastResult: said }).where(eq(leadSettings.id, 1));
   return said;
+}
+
+/**
+ * Puts people somebody chose back in line. Those with an email address become
+ * ready to email, the rest go to the call list. Returns how many could not be.
+ * Anyone who asked us to stop, or whose address bounced, stays out.
+ */
+export async function bringBack(ids: number[]): Promise<{ ready: number; call: number; no: number }> {
+  const db = getDb();
+  const out = { ready: 0, call: 0, no: 0 };
+  const list = ids.length ? await db.select().from(prospects).where(and(inArray(prospects.id, ids), inArray(prospects.status, ["no_fit", "unchecked", "skipped"]))) : [];
+  let i = 0;
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    while (i < list.length) {
+      const p = list[i++];
+      let { email, findings } = p;
+      if (!email && p.website && !p.step) {
+        const r = await checkWebsite(p.website).catch(() => null);
+        if (r?.state === "checked") ({ email, findings } = r);
+      }
+      const able = email && (p.step > 0 || (await canReceive(email).catch(() => false)));
+      const [blocked] = email ? await db.select().from(doNotEmail).where(eq(doNotEmail.email, email)) : [];
+      const [open] = email ? await db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.email, email), ne(prospects.id, p.id), inArray(prospects.status, ["ready", "approved", "contacted", "finished", "replied"]))).limit(1) : [];
+      const next: Partial<Prospect> | null =
+        blocked || open ? null
+        : able && p.step > 0 ? (p.step < GAPS.length ? { status: "contacted", nextOn: today() } : { status: "finished" })
+        // A website that asks for no offers is not emailed, but may be called.
+        : able && p.website && !p.note?.includes("asks not to be sent") ? { status: "ready", email, findings, ...(p.body && p.subject ? {} : firstEmail(p.name, p.host!, findings)), note: "Added back by the team" }
+        : p.phone ? { status: "call", note: "Added back by the team" }
+        : null;
+      if (!next) { out.no++; continue; }
+      await db.update(prospects).set(next).where(and(eq(prospects.id, p.id), eq(prospects.status, p.status)));
+      if (next.status === "call") out.call++; else out.ready++;
+    }
+  }));
+  return out;
+}
+
+/** Somebody found the address themselves. */
+export async function addEmail(id: number, email: string): Promise<string | null> {
+  const db = getDb();
+  const [p] = await db.select().from(prospects).where(eq(prospects.id, id));
+  if (!p?.website) return "This one has no website on file.";
+  const [blocked] = await db.select().from(doNotEmail).where(eq(doNotEmail.email, email));
+  if (blocked) return "That address asked not to be emailed, or bounced.";
+  const [other] = await db.select({ id: prospects.id }).from(prospects).where(and(eq(prospects.email, email), ne(prospects.id, id), inArray(prospects.status, ["ready", "approved", "contacted", "finished", "replied"]))).limit(1);
+  if (other) return "That address is already used by another lead.";
+  if (!(await canReceive(email).catch(() => true))) return "That address cannot receive email. Check the spelling.";
+  await db.update(prospects).set({ email, status: "ready", ...firstEmail(p.name, p.host!, p.findings), note: "Email added by the team" })
+    .where(and(eq(prospects.id, id), inArray(prospects.status, ["call", "no_fit", "unchecked", "skipped"]), eq(prospects.step, 0)));
+  return null;
 }

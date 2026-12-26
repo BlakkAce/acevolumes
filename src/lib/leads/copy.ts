@@ -14,6 +14,15 @@ const SUBJECTS: Record<string, (who: string) => string> = {
 
 export function firstEmail(name: string, host: string, findings: string[]) {
   const shown = findings.slice(0, 3);
+  // Someone chosen by hand may have nothing wrong: then claim nothing.
+  if (!shown.length) return {
+    subject: `${name}: help with your website`,
+    body: `Hello,
+
+We are AceVolumes. We build and improve websites, online stores and the systems behind them, at a fixed price agreed before we start.
+
+Is there anything about the ${name} website you have been meaning to change? Reply with a line or two and we will tell you what it would take. There is no charge for that.`,
+  };
   return {
     subject: (SUBJECTS[shown[0]] ?? ((w: string) => `${w}: a few things on your website`))(name),
     body: `Hello,
@@ -29,7 +38,11 @@ Would you like a short list of what we would change first? It is free. Just repl
 }
 
 export function followUp(step: number, name: string, host: string, findings: string[]) {
-  return step === 1
+  return step === 1 && !findings.length
+    ? `Hello,
+
+A quick follow-up about the ${name} website. If there is one thing you would change about it, reply with a line and we will tell you what it would take.`
+    : step === 1
     ? `Hello,
 
 A quick follow-up on ${host}. If you only fix one thing, we would start here:

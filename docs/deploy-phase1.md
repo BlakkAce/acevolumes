@@ -57,6 +57,6 @@ Update the database (step 4) before you deploy.
 
 ## Lead finder
 
-1. Run `drizzle/0005_leads.sql` in Neon's SQL editor before deploying.
+1. Run `drizzle/0005_leads.sql`, then `drizzle/0006_automation.sql`, in Neon's SQL editor before deploying.
 2. In Vercel add `LEADS_MAILBOX` (the address) and `LEADS_MAILBOX_PASSWORD` (a Google app password, not the normal one). Gmail and Google Workspace work as they are; for another provider add `LEADS_SMTP` and `LEADS_IMAP` as `host:port`.
-3. In the studio, open Lead finder and fill in Sending. `CRON_SECRET` must exist for the daily run (14:00 UTC; emails Monday to Friday).
+3. In the studio, open Lead finder and fill in Sending. `CRON_SECRET` must exist. The automation switch on that page starts hourly runs (emails Monday to Friday, 13:00 to 22:00 UTC).

@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { leadSearches, leadSettings, prospects } from "@/lib/db/schema";
 import { COUNTRIES, KINDS } from "@/lib/leads/kinds";
-import { addProspects, leadConfig, runLeads, stopEmail } from "@/lib/leads/run";
+import { addEmail, addProspects, bringBack, leadConfig, runLeads, stopEmail } from "@/lib/leads/run";
+import { STUDIO_PATH } from "@/lib/studio/config";
 import { idOf, text } from "@/lib/studio/form";
 import { requireAdmin, requireSession } from "@/lib/studio/session";
 
@@ -61,18 +63,37 @@ export async function approve(fd: FormData) {
   refresh();
 }
 
-/** Only the ones that were on the screen, not any that arrived since. */
-export async function approveAll(fd: FormData) {
+const picked = (fd: FormData) => fd.getAll("ids").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0 && n < 2 ** 31).slice(0, 100);
+
+export async function approvePicked(fd: FormData) {
   await requireSession();
-  const ids = text(fd, "ids", 5000).split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  const ids = picked(fd);
   if (ids.length) await getDb().update(prospects).set({ status: "approved" }).where(and(inArray(prospects.id, ids), eq(prospects.status, "ready")));
   refresh();
 }
 
-export async function skip(fd: FormData) {
+export async function leaveOut(fd: FormData) {
   await requireSession();
-  await getDb().update(prospects).set({ status: "skipped", nextOn: null }).where(and(eq(prospects.id, idOf(fd)), inArray(prospects.status, ["ready", "approved", "contacted", "call"])));
+  const ids = picked(fd);
+  if (ids.length) await getDb().update(prospects).set({ status: "skipped", nextOn: null, note: "Left out by the team" }).where(and(inArray(prospects.id, ids), inArray(prospects.status, ["ready", "approved", "contacted", "call"])));
   refresh();
+}
+
+export async function include(fd: FormData) {
+  await requireSession();
+  const ids = picked(fd);
+  const { ready, call, no } = await bringBack(ids);
+  refresh();
+  redirect(`/${STUDIO_PATH}/scout?show=other&back=${ready}-${call}-${no}`);
+}
+
+export async function saveEmail(_was: string | null, fd: FormData): Promise<string | null> {
+  await requireSession();
+  const email = text(fd, "email", 200).toLowerCase();
+  if (!/^[^\s@<>",;]+@[^\s@<>",;]+\.[a-z]{2,}$/.test(email)) return "That does not look like an email address.";
+  const problem = await addEmail(idOf(fd), email);
+  if (!problem) refresh();
+  return problem;
 }
 
 export async function neverEmail(fd: FormData) {
@@ -91,14 +112,26 @@ export async function saveSettings(fd: FormData) {
     postalAddress: text(fd, "postal_address", 300),
     dailyLimit: limit >= 1 && limit <= 50 ? limit : 15,
     autoSend: fd.get("auto_send") === "yes",
-    active: fd.get("active") === "yes",
   }).where(eq(leadSettings.id, 1));
+  refresh();
+}
+
+export async function setAutomation(fd: FormData) {
+  await requireAdmin();
+  await leadConfig();
+  await getDb().update(leadSettings).set({ automation: fd.get("on") === "yes" }).where(eq(leadSettings.id, 1));
+  refresh();
+}
+
+/** Every city of one kind at once. */
+export async function toggleKind(fd: FormData) {
+  await requireSession();
+  await getDb().update(leadSearches).set({ active: fd.get("active") === "yes" }).where(and(eq(leadSearches.kind, text(fd, "kind", 20)), eq(leadSearches.country, text(fd, "country", 2)), isNull(leadSearches.error)));
   refresh();
 }
 
 export async function runNow() {
   await requireSession();
-  if (!(await leadConfig()).active) return;
-  await runLeads({ sending: true });
+  await runLeads({ most: 50 });
   refresh();
 }
