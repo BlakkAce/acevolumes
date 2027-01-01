@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // The dashboard still cryptographically verifies the session server-side —
 // this fence is for correct statuses and not leaking that the studio exists.
 
-const PUBLIC_ROUTES = ["/", "/about", "/blog", "/contact", "/founder", "/mortgage", "/services", "/work", "/privacy", "/terms", "/thank-you", "/book"];
+const PUBLIC_ROUTES = ["/", "/about", "/blog", "/contact", "/founder", "/mortgage", "/services", "/work", "/privacy", "/terms", "/thank-you", "/book", "/new-year"];
 const PATH_RE = /^[a-z0-9]+(-[a-z0-9]+)+$/;
 
 export function middleware(req: NextRequest) {
